@@ -226,10 +226,11 @@ function renderMushaf(){
   const thKey=(sn,a)=>{if(!thOnNow)return -1;const tq=sn+":"+qa(sn,a);return THM.at.has(tq)?THM.at.get(tq):-1;};
   const L15on=on15();
   const pageBody=(plist,pg)=>L15on?page15HTML(pg,ayaC,ayaCls,thKey):(()=>{
-  let body="", curTh=-1;
+  let body="", curTh=-1, prevA=null;
   const thClose=()=>{if(curTh>=0){body+=`</span>`;curTh=-1;}};
   for(const [sn,a] of plist){
     if(a===1){ thClose(); body+=`</div><div class="s-head">سورة ${SURAHS[sn-1][0]}</div>${sn!==9&&!(H&&sn===1)?`<div class="basmala">${MD().b}</div>`:""}<div class="m-text">`; }
+    if(mTk&&tkFocus&&prevA&&a!==1&&!(prevA[0]===sn&&prevA[1]===a-1)){thClose();body+=`</div><div class="tk-gap" aria-hidden="true">· · ·</div><div class="m-text">`;} prevA=[sn,a];
     const tq=sn+":"+qa(sn,a); const tk=thOnNow?(THM.at.has(tq)?THM.at.get(tq):-1):-1;
     if(tk!==curTh){thClose();if(tk>=0){body+=`<span class="thsec" data-th="${tk%8}">`;curTh=tk;}}
     const A=ayaC(sn,a);

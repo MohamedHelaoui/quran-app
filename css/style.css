@@ -575,3 +575,9 @@ input[type=search],input[type=number]{min-height:42px;border-radius:12px}
 .tk-sec-t i{font-style:normal;font-family:"Readex Pro",sans-serif;font-weight:400;font-size:12.5px;color:var(--muted);white-space:nowrap}
 :root[data-theme="dark"] .tk-sec-t{color:#c9d0fb}
 .tk-an{font-size:13px;color:var(--gold);font-weight:600}
+.tk-fchip{margin:4px 0 6px}
+.tk-gap{text-align:center;color:var(--gold);letter-spacing:6px;margin:2px 0}
+.tk-fbar .tk-inc{background:var(--amber)}
+:root[data-theme="dark"] .tk-fbar .tk-inc{background:var(--amber);color:#0d1230}
+.tk-up{margin-top:14px}.tk-up summary{cursor:pointer}
+.tk-ul{list-style:none;margin:8px 0 0;padding:0}.tk-ul li{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}

@@ -18,7 +18,7 @@ function renderMyRev(){
   const done=L.filter(x=>x.d===t&&x.k!=="t").length;
   el.innerHTML=`<h2 class="page-t">مراجعتي</h2>
     ${L.length?`<p class="meta" style="margin:-6px 0 10px">${L.length===1?"عنصر واحد":L.length===2?"عنصران":L.length<=10?L.length+" عناصر":L.length+" عنصرًا"} · راجعت اليوم ${done} · رتّبها كما تريد بالأسهم</p>`:`<div class="card empty"><p class="meta">أضف ما تريد مراجعته: سورة كاملة أو صفحة. من هنا، أو من المصحف بزرّي «＋ الصفحة» و«＋ السورة».</p></div>`}
-    ${L.map((x,i)=>{if(x.k==="t")return tkItemHTML(x,i,L);const ks=rvMistKeys(x);const dn=x.d===t;
+    ${L.map((x,i)=>{if(x.k==="t")return tkDue(x)?tkItemHTML(x,i,L):"";const ks=rvMistKeys(x);const dn=x.d===t;
       return `<div class="item rv${dn?" rv-done":""}"><div class="top"><div class="num">${x.k==="p"||x.k==="r"?"ص":unitNum(x)}</div>
         <div class="grow"><div class="name">${rvTitle(x)}</div><div class="meta">${esc(rvSub(x))}</div><div class="meta">${rvDaysAgo(x)}</div></div>
         <div class="rv-ord"><button data-rvup="${i}" ${i===0?"disabled":""} aria-label="إلى الأعلى">▲</button><button data-rvdn="${i}" ${i===L.length-1?"disabled":""} aria-label="إلى الأسفل">▼</button></div></div>
@@ -27,7 +27,7 @@ function renderMyRev(){
         <button class="btn${dn?" ghost":""} rv-chk" data-rvchk="${i}">${dn?"✓ راجعتها اليوم":"راجعتها"}</button></div>`;}).join("")}
     <div class="card" style="margin-top:14px"><div style="font-weight:600">إضافة</div>
       <div class="seg-form" style="margin-top:8px"><select id="rvS" style="font:inherit;border:1px solid var(--line);border-radius:10px;padding:6px;background:var(--card);color:var(--ink);flex:1">${unitList().map(u=>`<option value="${u.k}${u.n}">${u.k==="s"?u.n+". "+SURAHS[u.n-1][0]:unitName(u)}</option>`).join("")}</select><button class="btn" id="rvSAdd">＋ أضف</button></div>
-      <div class="seg-form" style="margin-top:8px"><label class="meta">من صفحة <input type="number" id="rvP" min="1" max="604" placeholder="50"></label><label class="meta">إلى صفحة <input type="number" id="rvP2" min="1" max="604" placeholder="اختياري"></label><button class="btn" id="rvPAdd">＋ أضف</button></div></div>${tkAddHTML()}`;
+      <div class="seg-form" style="margin-top:8px"><label class="meta">من صفحة <input type="number" id="rvP" min="1" max="604" placeholder="50"></label><label class="meta">إلى صفحة <input type="number" id="rvP2" min="1" max="604" placeholder="اختياري"></label><button class="btn" id="rvPAdd">＋ أضف</button></div></div>${tkUpcomingHTML()}${tkAddHTML()}`;
   tkBindAdd(); tkBindEdit();
   document.getElementById("rvSAdd").onclick=()=>{const v=document.getElementById("rvS").value;rvAdd(v[0],Number(v.slice(1)));};
   document.getElementById("rvPAdd").onclick=()=>{const p=Math.round(Number(document.getElementById("rvP").value));const v2=document.getElementById("rvP2").value;const q=v2===""?p:Math.round(Number(v2));
@@ -89,7 +89,7 @@ function todaySummaryHTML(){
   const t=today(); const tasks=[]; const L=state.rv.filter(x=>x.k!=="t");
   if(tgOn("rv")&&L.length){const dn=L.filter(x=>x.d===t).length;tasks.push({n:"مراجعتي",ok:dn>0,v:dn+" / "+L.length,act:'data-go="today"'});}
   if(tgOn("msh")){const dg=dueGroups().length; if(dg) tasks.push({n:"مراجعة المتشابهات",ok:false,v:dg===1?"مجموعة واحدة":dg+" مجموعات",act:'data-mqstart="due"'}); else if(state.mlog&&state.mlog[t]) tasks.push({n:"مراجعة المتشابهات",ok:true,v:"تمّت",act:'data-mqstart="all"'});}
-  {const tkN=state.tkl[t]||0, tkL=state.rv.filter(x=>x.k==="t").length; if(tgOn("tk")&&(tkL||tkN)) tasks.push({n:"التكرار",ok:tkN>0,v:tkN?tkN+" مرة":tkL===1?"مقطع واحد":tkL+" مقاطع",act:'data-go="today"'});}
+  {const tkN=state.tkl[t]||0, tkL=state.rv.filter(x=>x.k==="t"&&tkDue(x)).length; if(tgOn("tk")&&(tkL||tkN)) tasks.push({n:"التكرار",ok:tkN>0,v:tkN?tkN+" مرة":tkL===1?"مقطع واحد":tkL+" مقاطع",act:'data-go="today"'});}
   const khS=khStatus(); if(tgOn("kh")&&khS&&!khS.finished) tasks.push({n:"ورد الختمة",ok:khS.k.pos>khS.todayEnd,v:khS.k.pos>khS.todayEnd?"تمّ":"ص "+khS.k.pos+"–"+khS.todayEnd,act:'data-go="khatma"'});
   const qt=qadaToday(); if(tgOn("qada")&&qt&&qadaLeftTotal()+qt.dT>0&&qt.qT) tasks.push({n:"قضاء الفوائت",ok:qt.ok,v:qt.dT+" / "+qt.qT,act:'data-go="qada"'});
   ["sabah","masa","nawm"].filter(tgOn).forEach(k=>{const c=ADHKAR.find(x=>x.k===k);if(!c)return;const ok=(state.adhLog[t]||[]).includes(k);tasks.push({n:c.n,ok,v:ok?"تمّت":"",act:`data-goadh="${k}"`});});
