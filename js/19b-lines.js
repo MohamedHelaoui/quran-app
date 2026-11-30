@@ -10,7 +10,7 @@ function loadLines(){
 }
 function lnFont(){return isH()?"Hafs":"Qaloon";}
 function on15(){
-  if(!m15||mTk) return false;
+  if(mTk?!tk15:!m15) return false;
   const LD=isH()?(QH&&QH.l):LNQ; if(!LD){if(!isH())loadLines();return false;}
   // widths are measured with the mushaf font, so wait for it once
   if(document.fonts&&!document.fonts.check("20px "+lnFont())){
@@ -84,17 +84,23 @@ function build15(pg){
   L15.set(key,res); return res;
 }
 // HTML of a page in 15-line mode; cache of ayah HTML is per render
-function page15HTML(pg,ayaFn,clsFn,thKey){
+// inR (repetition screen): only the lines holding the passage are drawn; other ayat on those lines keep their place but are not shown
+function page15HTML(pg,ayaFn,clsFn,thKey,inR){
   const B=build15(pg); let h="";
-  for(const ln of B.lines){
+  const lineIn=ln=>{for(let i=ln.s;i<ln.e;i++){const it=B.items[B.toks[i].k];if(inR(it.sn,it.a))return true;}return false;};
+  const headIn=L=>{let N=L+1;while(N<B.lines.length&&B.lines[N]&&B.lines[N].t!=="x")N++;const ln=B.lines[N];
+    if(!ln){const nx=pg<604&&MPI()[pg+1][0];return !!(nx&&nx[1]===1&&inR(nx[0],1));}
+    const t=B.toks[ln.s],it=t&&B.items[t.k];return !!(it&&it.a===1&&t.w===0&&inR(it.sn,1));};
+  for(const [L,ln] of B.lines.entries()){
+    if(inR){if(!ln||ln.t==="-")continue;if(ln.t==="x"?!lineIn(ln):!headIn(L))continue;}
     if(!ln){h+=`<div class="ln"></div>`;continue;}
     if(ln.t==="h"){h+=`<div class="ln lh"><div class="s-head">سورة ${SURAHS[ln.sn-1][0]}</div></div>`;continue;}
     if(ln.t==="b"){h+=`<div class="ln lb">${MD().b}</div>`;continue;}
     if(ln.t==="-"){h+=`<div class="ln"></div>`;continue;}
     let frag="", cur=null, w0=0, w1=-1; const out=[];
     const flush=()=>{if(!cur)return;const A=ayaFn(cur.sn,cur.a);const tk=thKey(cur.sn,cur.a);
-      const inner=`<span class="aya${clsFn(cur.sn,cur.a,A)}" data-aya="${cur.sn}:${cur.a}">${A.parts.slice(w0,w1+1).join(" ")}</span>`;
-      out.push(tk>=0?`<span class="thsec" data-th="${tk%8}">${inner}</span>`:inner);};
+      const inner=`<span class="aya${clsFn(cur.sn,cur.a,A)}${inR&&!inR(cur.sn,cur.a)?" tk-out":""}" data-aya="${cur.sn}:${cur.a}">${A.parts.slice(w0,w1+1).join(" ")}</span>`;
+      out.push(tk>=0&&!(inR&&!inR(cur.sn,cur.a))?`<span class="thsec" data-th="${tk%8}">${inner}</span>`:inner);};
     for(let i=ln.s;i<ln.e;i++){const t=B.toks[i], it=B.items[t.k];
       if(!cur||cur!==it){flush();cur=it;w0=t.w;} w1=t.w;}
     flush();

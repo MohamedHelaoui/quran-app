@@ -181,7 +181,7 @@ function fitMushaf(){
     // largest size at which every line still fits across the page
     card.style.setProperty("--mfs","20px");
     for(const c of L15c){c.classList.add("msr");const box=c.querySelector(".m15-lines");const cw=box.clientWidth;
-      let mx=1;box.querySelectorAll(".ln").forEach(l=>{mx=Math.max(mx,l.getBoundingClientRect().width);});
+      let mx=1;c.querySelectorAll(".m15-lines .ln").forEach(l=>{mx=Math.max(mx,l.getBoundingClientRect().width);});
       c.classList.remove("msr"); wf=Math.min(wf,Math.floor(20*cw/mx*0.985*2)/2);}
     if(!fitOn()) fs=wf;
   }
@@ -248,7 +248,7 @@ function renderMushaf(){
   const cls=`mushaf${segMode()?" seg-mode":""}${H?" hafs":""}${fitOn()?" fit":""}${L15on?" m15":""}`;
   const fsSt=fitOn()&&fitCache.has(fitKey())?` style="--mfs:${fitCache.get(fitKey())}px"`:"";
   const foot=`<div class="m-foot"><button class="btn ghost" id="mPrev" ${SP[0]<=1?"disabled":""}>→ السابقة</button><span>${SP.join(" – ")}</span><button class="btn ghost" id="mNext" ${SP[SP.length-1]>=604?"disabled":""}>التالية ←</button></div>`;
-  const pagesHTML=mTk?`<div class="${cls} m-box tk-box">${list[0]&&list[0][1]>1?`<div class="s-head">سورة ${SURAHS[list[0][0]-1][0]}</div>`:""}${pageBody(list,0)}</div>${tkTafsirHTML()}`:spread
+  const pagesHTML=mTk?`<div class="${cls} m-box tk-box">${list[0]&&list[0][1]>1?`<div class="s-head">سورة ${SURAHS[list[0][0]-1][0]}</div>`:""}${L15on?tkPagesHTML(list,ayaC,ayaCls,thKey):pageBody(list,0)}</div>${tkTafsirHTML()}`:spread
     ?`<div class="m-box m-spreadbox"${fsSt}><div class="spread">${SP.map(pg=>`<div class="${cls}">${pageBody(MPI()[pg],pg)}<div class="m-pn">${pg}</div></div>`).join("")}</div>${foot}</div>`
     :`<div class="${cls} m-box"${fsSt}>${pageBody(list,SP[0])}
       ${foot}

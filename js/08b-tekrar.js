@@ -5,7 +5,7 @@
 // Start of each quarter hizb, in Qalun numbering (from the standard 240 quarters, aligned to the ۞ signs of the Qalun mushaf)
 const RUB=[[1,1],[2,25],[2,43],[2,59],[2,75],[2,91],[2,105],[2,123],[2,141],[2,157],[2,176],[2,188],[2,201],[2,217],[2,231],[2,241],[2,251],[2,262],[2,271],[2,282],[3,15],[3,33],[3,51],[3,74],[3,91],[3,113],[3,133],[3,153],[3,171],[3,186],[4,1],[4,11],[4,24],[4,36],[4,57],[4,73],[4,86],[4,99],[4,113],[4,134],[4,147],[4,165],[5,1],[5,13],[5,29],[5,43],[5,51],[5,69],[5,84],[5,99],[5,113],[6,14],[6,37],[6,60],[6,75],[6,96],[6,112],[6,128],[6,141],[6,152],[7,1],[7,30],[7,46],[7,64],[7,87],[7,116],[7,142],[7,156],[7,171],[7,188],[8,1],[8,22],[8,41],[8,61],[9,1],[9,19],[9,34],[9,46],[9,61],[9,76],[9,94],[9,112],[9,124],[10,11],[10,26],[10,53],[10,71],[10,93],[11,6],[11,24],[11,41],[11,61],[11,83],[11,105],[12,10],[12,33],[12,53],[12,77],[12,101],[13,5],[13,21],[13,36],[14,13],[14,30],[15,1],[15,49],[16,1],[16,30],[16,51],[16,75],[16,90],[16,111],[17,1],[17,23],[17,50],[17,70],[17,99],[18,17],[18,30],[18,49],[18,74],[18,98],[19,21],[19,59],[20,1],[20,54],[20,81],[20,108],[21,1],[21,30],[21,51],[21,82],[22,1],[22,19],[22,36],[22,58],[23,1],[23,39],[23,76],[24,1],[24,21],[24,35],[24,51],[25,1],[25,21],[25,53],[26,1],[26,50],[26,111],[26,181],[27,1],[27,27],[27,58],[27,84],[28,11],[28,29],[28,51],[28,76],[29,1],[29,25],[29,46],[30,1],[30,29],[30,53],[31,21],[32,11],[33,1],[33,18],[33,31],[33,49],[33,60],[34,10],[34,24],[34,46],[35,15],[35,41],[36,27],[36,59],[37,22],[37,83],[37,145],[38,20],[38,51],[39,9],[39,31],[39,51],[40,1],[40,21],[40,41],[40,66],[41,8],[41,24],[41,46],[42,11],[42,25],[42,48],[43,23],[43,57],[44,16],[45,13],[46,1],[46,20],[47,11],[47,34],[48,18],[49,1],[49,14],[50,27],[51,31],[52,22],[53,26],[54,10],[55,1],[56,1],[56,78],[57,15],[58,1],[58,14],[59,11],[60,7],[62,1],[63,4],[65,1],[66,1],[67,1],[68,1],[69,1],[70,19],[72,1],[73,18],[75,1],[76,19],[78,1],[80,1],[82,1],[84,1],[87,1],[90,1],[94,1],[100,9]];
 let tkTfOpen=(()=>{try{return localStorage.getItem("quran-tktf")==="1";}catch(e){return false;}})(), tkTfTab="j";
-let tkHistAll=false, tkUpOpen=false, tkFocus=false, tkFocusN=0;
+let tk15=(()=>{try{return localStorage.getItem("quran-tk15")!=="0";}catch(e){return true;}})(), tkHistAll=false, tkUpOpen=false, tkFocus=false, tkFocusN=0;
 let mTk=null, mTkBack=null, tkAddTy="q", tkEditKey=null, tkDoneOpen=false;
 function tkKey(x){return "t"+x.s+":"+x.a+"-"+x.s2+":"+x.a2;}
 function tkItem(){return mTk?state.rv.find(x=>x.k==="t"&&tkKey(x)===mTk)||null:null;}
@@ -97,6 +97,7 @@ function tkTopHTML(){const x=tkItem(); if(!x) return "";
   const done=x.c>=x.n;
   return `<div class="tk-top"><button class="icon-nav" id="tkBack" aria-label="رجوع إلى مراجعتي">→</button><div class="grow"><div class="tk-t">${esc(tkTitle(x))}</div><div class="meta">${esc(tkSub(x))}</div></div></div>
     <div class="tk-modes"><div class="seg-ctl" role="group" aria-label="طريقة العرض">${["عرض","أول كلمة","إخفاء"].map((t,i)=>`<button data-mmode="${i}" class="${mMode===i?"on":""}">${t}</button>`).join("")}</div>
+      <button class="icon-nav ${tk15?"on":""}" id="tk15Btn" aria-label="${tk15?"أسطر المصحف (اضغط للنص المتصل)":"نص متصل (اضغط لأسطر المصحف)"}" title="${tk15?"أسطر المصحف":"نص متصل"}" style="font:600 12px 'Readex Pro',sans-serif">١٥</button>
       <button class="linkbtn sm" id="tkSettled" style="color:var(--red)">رسخ، أزِله</button></div>
     ${(()=>{const w=tkWeakN(x);return w||tkFocus?`<button class="chip tk-fchip${tkFocus?" on":""}" id="tkFocus">${tkFocus?"↩ المقطع كاملًا":"⚠️ كرّر ما أخطأت فيه فقط ("+ayatTxt(w)+")"}</button>`:"";})()}
     <p class="help" style="margin:2px 0 8px">${segMode()?"اضغط على الآية لتظهر جملة جملة، ومطوّلًا على كلمة لتسجيل خطأ أو متشابه.":mMode===1?"اضغط على الآية لتظهر كاملة. بعد كل مرة تختفي من جديد.":"اضغط على كلمة أو على رقم الآية لتسجيل خطأ أو ربط متشابه."}</p>
@@ -121,6 +122,7 @@ function tkBind(){
   const dec=document.getElementById("tkDec"); if(dec) dec.onclick=()=>{if(!x.c)return;const t=today();x.c--;if(state.tkl[t]){state.tkl[t]--;if(!state.tkl[t])delete state.tkl[t];}save();renderMushaf();};
   const mo=document.getElementById("tkMore"); if(mo) mo.onclick=()=>{x.n=Math.min(10000,x.n+10);save();renderMushaf();};
   const rm=document.getElementById("tkRemove"); if(rm) rm.onclick=()=>{const t0=tkTitle(x);const k=tkFinish(x);save();tkExit();toast(tkDoneMsg(x,k,t0+" أُزيل من مراجعتي"));};
+  document.getElementById("tk15Btn").onclick=()=>{tk15=!tk15;try{localStorage.setItem("quran-tk15",tk15?"1":"0");}catch(_){}renderMushaf();toast(tk15?"أسطر المصحف":"نص متصل");};
   const fb=document.getElementById("tkFocus"); if(fb) fb.onclick=()=>{tkFocus=!tkFocus;tkFocusN=0;clearRev();mSel=null;renderMushaf();window.scrollTo(0,0);};
   const fi=document.getElementById("tkFInc"); if(fi) fi.onclick=()=>{tkFocusN++;clearRev();renderMushaf();if(mMode)window.scrollTo(0,0);};
 }
@@ -186,3 +188,10 @@ function tkUpcomingHTML(){const L=state.rv;const up=L.map((x,i)=>[x,i]).filter((
   return `<details class="card tk-up" id="tkUp" ${tkUpOpen?"open":""}><summary><b>تكرار قادم</b> <span class="meta">(${up.length}) · أقربه ${tkWhen(up[0][0].due)}</span></summary>
     <ul class="tk-ul">${up.map(([x,i])=>`<li><div class="grow"><div>${esc(tkTitle(x))}</div><div class="meta">${tkWhen(x.due)} · ${x.n} مرات · ${tkRemTxt(x)}</div></div><button class="linkbtn sm" data-tkopen="${i}">كرّر الآن</button><button class="linkbtn sm" data-tkrdel="${i}" style="color:var(--red)" aria-label="إلغاء">✕</button></li>`).join("")}</ul></details>`;}
 function tkWhen(d){const k=diffDays(d,today());return k<=0?"اليوم":k===1?"غدًا":"بعد "+daysTxt(k);}
+
+// the passage drawn with the lines of the printed mushaf, page after page, one long column (the page number marks where a page ends)
+function tkPagesHTML(list,ayaC,ayaCls,thKey){
+  const keep=new Set(list.map(([s,a])=>s+":"+a)); const inR=(s,a)=>keep.has(s+":"+a);
+  const pages=[...new Set(list.map(([s,a])=>Q.p[s-1][a-1]))];
+  return pages.map((pg,i)=>page15HTML(pg,ayaC,ayaCls,thKey,inR)+`<div class="tk-pgn"><span>${pg}</span></div>`).join("");
+}

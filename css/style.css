@@ -582,3 +582,10 @@ input[type=search],input[type=number]{min-height:42px;border-radius:12px}
 .tk-up{margin-top:14px}.tk-up summary{cursor:pointer}
 .tk-ul{list-style:none;margin:8px 0 0;padding:0}.tk-ul li{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
 #tkRi{font:inherit;min-height:42px;border:1px solid var(--line);border-radius:12px;padding:9px 12px;background:var(--card);color:var(--ink)}
+.tk-out{visibility:hidden}
+.tk-pgn{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;margin:2px 0 6px}
+.tk-pgn::before,.tk-pgn::after{content:"";flex:1;border-top:1px dashed color-mix(in srgb,var(--gold-leaf) 60%,transparent)}
+.tk-box .tk-pgn:last-child{margin-bottom:0}
+.tk-modes .icon-nav{width:34px;height:34px}
+.tk-modes .icon-nav.on{background:var(--indigo-2);color:#fff;border-color:var(--indigo-2)}
+:root[data-theme="dark"] .tk-modes .icon-nav.on{background:var(--gold-leaf);color:#0d1230}
