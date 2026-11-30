@@ -6,6 +6,7 @@
 const RUB=[[1,1],[2,25],[2,43],[2,59],[2,75],[2,91],[2,105],[2,123],[2,141],[2,157],[2,176],[2,188],[2,201],[2,217],[2,231],[2,241],[2,251],[2,262],[2,271],[2,282],[3,15],[3,33],[3,51],[3,74],[3,91],[3,113],[3,133],[3,153],[3,171],[3,186],[4,1],[4,11],[4,24],[4,36],[4,57],[4,73],[4,86],[4,99],[4,113],[4,134],[4,147],[4,165],[5,1],[5,13],[5,29],[5,43],[5,51],[5,69],[5,84],[5,99],[5,113],[6,14],[6,37],[6,60],[6,75],[6,96],[6,112],[6,128],[6,141],[6,152],[7,1],[7,30],[7,46],[7,64],[7,87],[7,116],[7,142],[7,156],[7,171],[7,188],[8,1],[8,22],[8,41],[8,61],[9,1],[9,19],[9,34],[9,46],[9,61],[9,76],[9,94],[9,112],[9,124],[10,11],[10,26],[10,53],[10,71],[10,93],[11,6],[11,24],[11,41],[11,61],[11,83],[11,105],[12,10],[12,33],[12,53],[12,77],[12,101],[13,5],[13,21],[13,36],[14,13],[14,30],[15,1],[15,49],[16,1],[16,30],[16,51],[16,75],[16,90],[16,111],[17,1],[17,23],[17,50],[17,70],[17,99],[18,17],[18,30],[18,49],[18,74],[18,98],[19,21],[19,59],[20,1],[20,54],[20,81],[20,108],[21,1],[21,30],[21,51],[21,82],[22,1],[22,19],[22,36],[22,58],[23,1],[23,39],[23,76],[24,1],[24,21],[24,35],[24,51],[25,1],[25,21],[25,53],[26,1],[26,50],[26,111],[26,181],[27,1],[27,27],[27,58],[27,84],[28,11],[28,29],[28,51],[28,76],[29,1],[29,25],[29,46],[30,1],[30,29],[30,53],[31,21],[32,11],[33,1],[33,18],[33,31],[33,49],[33,60],[34,10],[34,24],[34,46],[35,15],[35,41],[36,27],[36,59],[37,22],[37,83],[37,145],[38,20],[38,51],[39,9],[39,31],[39,51],[40,1],[40,21],[40,41],[40,66],[41,8],[41,24],[41,46],[42,11],[42,25],[42,48],[43,23],[43,57],[44,16],[45,13],[46,1],[46,20],[47,11],[47,34],[48,18],[49,1],[49,14],[50,27],[51,31],[52,22],[53,26],[54,10],[55,1],[56,1],[56,78],[57,15],[58,1],[58,14],[59,11],[60,7],[62,1],[63,4],[65,1],[66,1],[67,1],[68,1],[69,1],[70,19],[72,1],[73,18],[75,1],[76,19],[78,1],[80,1],[82,1],[84,1],[87,1],[90,1],[94,1],[100,9]];
 let tkTfOpen=(()=>{try{return localStorage.getItem("quran-tktf")==="1";}catch(e){return false;}})(), tkTfTab="j";
 let tkMsOpen=(()=>{try{return localStorage.getItem("quran-tkms")==="1";}catch(e){return false;}})(), tkMsTab="all";
+let tkMsList=[], tkMsNew=false, tkMsFrom=null, tkMsNote=null;
 let tk15=(()=>{try{return localStorage.getItem("quran-tk15")!=="0";}catch(e){return true;}})(), tkHistAll=false, tkUpOpen=false, tkFocus=false, tkFocusN=0;
 let mTk=null, mTkBack=null, tkAddTy="q", tkEditKey=null, tkDoneOpen=false;
 function tkKey(x){return "t"+x.s+":"+x.a+"-"+x.s2+":"+x.a2;}
@@ -211,18 +212,50 @@ function tkMutEntries(x){
   return {list:out.sort((p,q)=>p.first-q.first),inR};
 }
 function tkMutHTML(){const x=tkItem(); if(!x) return "";
-  const {list,inR}=tkMutEntries(x); const hide=mMode!==0;
+  const {list,inR}=tkMutEntries(x); const hide=mMode!==0; tkMsList=list;
   const head=`<button class="tk-tf-h" id="tkMsTog" aria-expanded="${tkMsOpen}"><span>🔀 متشابهات المقطع${tkMsTab==="all"&&MT?" ("+list.length+")":""}</span><span class="meta">${tkMsOpen?"إخفاء ▴":"إظهار ▾"}</span></button>`;
   if(!tkMsOpen) return `<div class="card tk-tf tk-ms">${head}</div>`;
   const tabs=[["all","الكل"],["mine","ما ربطتُه"],["book","من كتب المتشابهات"]];
   const body=!list.length?`<p class="help" style="margin-top:10px">${tkMsTab!=="mine"&&!MT?"جارٍ التحميل…":tkMsTab==="mine"?"لم تربط متشابهات في هذا المقطع بعد. اضغط على رقم آية ثم «≈ متشابه» لتربطها.":"لا متشابهات معروفة في هذا المقطع."}</p>`
     :list.map(e=>`<div class="tk-msg${e.mine?" mine":""}">${e.mine?`<div class="tk-msb">ربطتُها</div>`:`<div class="tk-msb bk">📚 من الكتب</div>`}${e.items.map(it=>{const here=inR.has(it.s+":"+it.a);
-      return `<div class="mt-it${here?" here":""}"><div class="mt-h"><button class="linkbtn sm" data-goloc="${it.s}:${it.a}:${it.w??""}:${it.we??""}">${esc(SURAHS[it.s-1][0])} ${it.a}</button>${here?`<span class="tk-here">في المقطع</span>`:""}</div>
-        ${here&&hide?"":`<div class="mq">${diffHTML(it,e.items.filter(o=>o!==it))}</div>`}</div>`;}).join("")}${e.mine&&e.g.note?`<div class="note">📝 ${esc(e.g.note)}</div>`:""}</div>`).join("");
+      return `<div class="mt-it${here?" here":""}"><div class="mt-h"><button class="linkbtn sm" data-goloc="${it.s}:${it.a}:${it.w??""}:${it.we??""}">${esc(SURAHS[it.s-1][0])} ${it.a}</button><span class="grow"></span>${here?`<span class="tk-here">في المقطع</span>`:""}${e.mine?`<button class="mt-x" data-tkmsrm="${e.g.id}|${e.g.items.indexOf(it)}" aria-label="أزل هذا الموضع من المجموعة" title="أزل هذا الموضع">✕</button>`:""}</div>
+        ${here&&hide?"":`<div class="mq">${diffHTML(it,e.items.filter(o=>o!==it))}</div>`}</div>`;}).join("")}${e.mine?(tkMsNote===e.g.id?`<textarea id="tkMsNoteT" rows="2" placeholder="كيف تفرّق بينها؟">${esc(e.g.note||"")}</textarea><div class="bar-acts"><button class="btn sm" data-tkmsnotesave="${e.g.id}">حفظ الملاحظة</button><button class="linkbtn sm" data-tkmsnote="">إلغاء</button></div>`
+      :`${e.g.note?`<div class="note">📝 ${esc(e.g.note)}</div>`:""}<div class="bar-acts"><button class="linkbtn sm" data-tkmsnote="${e.g.id}">📝 ${e.g.note?"عدّل الملاحظة":"أضف ملاحظة"}</button></div>`)
+      :`<div class="bar-acts"><button class="btn sm" data-tkmsadd="${list.indexOf(e)}">＋ أضفها لمتشابهاتي</button></div>`}</div>`).join("");
   return `<div class="card tk-tf tk-ms">${head}
     <div class="seg-ctl" role="group" aria-label="المتشابهات" style="display:flex;margin:10px 0 4px">${tabs.map(([k,n])=>`<button data-tkmst="${k}" class="${tkMsTab===k?"on":""}" style="flex:1">${n}</button>`).join("")}</div>
     ${hide?`<p class="help" style="margin:4px 0 0">نصّ الآيات التي في المقطع مخفيّ ما دمت في «${mMode===1?"أول كلمة":"إخفاء"}».</p>`:""}
+    ${tkMsNewHTML(x)}
     ${body}</div>`;}
+// link a new mutashabih from here: pick an ayah of the passage, then a suggested place or any surah and ayah
+function tkMsNewHTML(x){
+  if(!tkMsNew) return `<button class="btn ghost tk-msnew" id="tkMsNewBtn">＋ ربط متشابه جديد</button>`;
+  const A=tkAyat(x); if(!tkMsFrom||!A.some(([s,a])=>s+":"+a===tkMsFrom)) tkMsFrom=A[0][0]+":"+A[0][1];
+  const [fs,fa]=tkMsFrom.split(":").map(Number); const from={s:fs,a:fa,w:null}; const g=groupOf(from);
+  const sug=simAll(fs,fa).filter(o=>!(g&&g.items.some(it=>it.s===o.s&&it.a===o.a))).slice(0,6);
+  const first=(s,a)=>locWords({s,a}).slice(0,4).join(" ");
+  return `<div class="tk-msform">
+    <div class="tk-row" style="margin-top:0"><label class="meta" style="flex:1">الآية من المقطع<select id="tkMsA" style="width:100%;margin-top:4px">${A.map(([s,a])=>`<option value="${s}:${a}" ${s+":"+a===tkMsFrom?"selected":""}>${esc(SURAHS[s-1][0])} ${a}: ${esc(first(s,a))}…</option>`).join("")}</select></label></div>
+    ${sug.length?`<p class="meta" style="margin:10px 2px 2px">مواضع تشبهها:</p>${sug.map(o=>`<div class="mt-it"><div class="mt-h"><span class="linkbtn sm" style="cursor:default">${esc(SURAHS[o.s-1][0])} ${o.a}${o.c?" · 📚":""}</span><button class="btn sm" data-tkmslink="${o.s}:${o.a}">＋ اربط</button></div><div class="mq">${diffHTML({s:o.s,a:o.a,w:null},[from],{noNext:true})}</div></div>`).join("")}`:`<p class="meta" style="margin:10px 2px 2px">لا مواضع مقترحة لهذه الآية. اختر الموضع بنفسك:</p>`}
+    <div class="tk-row"><select id="tkMsS" aria-label="السورة">${surOpts(fs)}</select><label class="meta">آية <input type="number" id="tkMsN" min="1"></label><button class="btn sm" id="tkMsMan">اربط</button></div>
+    <div class="bar-acts"><button class="linkbtn sm" id="tkMsNewX">إغلاق</button></div></div>`;}
+function tkMsLink(from,to){
+  if(from.s===to.s&&from.a===to.a){toast("اختر موضعًا آخر");return;}
+  const gx=groupOf(from); if(gx&&gx.items.some(it=>it.s===to.s&&it.a===to.a)){toast("مربوطة من قبل");return;}
+  linkLocs(cleanLoc(from),cleanLoc(to)); tkMsTab="all"; renderMushaf(); toast("رُبطت "+SURAHS[from.s-1][0]+" "+from.a+" بـ"+SURAHS[to.s-1][0]+" "+to.a);}
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("#tkMsNewBtn,#tkMsNewX,#tkMsMan,[data-tkmslink],[data-tkmsadd],[data-tkmsrm],[data-tkmsnote],[data-tkmsnotesave]");if(!t||!mTk)return;const d=t.dataset;
+  const from=()=>{const [s,a]=(tkMsFrom||"").split(":").map(Number);return {s,a,w:null};};
+  if(t.id==="tkMsNewBtn"){tkMsNew=true;renderMushaf();return;}
+  if(t.id==="tkMsNewX"){tkMsNew=false;renderMushaf();return;}
+  if(d.tkmslink){const [s,a]=d.tkmslink.split(":").map(Number);tkMsLink(from(),{s,a,w:null});return;}
+  if(t.id==="tkMsMan"){const s=+document.getElementById("tkMsS").value,a=Math.round(Number(document.getElementById("tkMsN").value));
+    if(!(a>=1&&a<=lastAya(s))){toast("الآيات من 1 إلى "+lastAya(s)+" في سورة "+SURAHS[s-1][0]);return;}tkMsLink(from(),{s,a,w:null});return;}
+  if(d.tkmsadd!==undefined){const en=tkMsList[Number(d.tkmsadd)];if(!en)return;const [h,...rest]=en.items;rest.forEach(o=>linkLocs(cleanLoc(h),cleanLoc(o)));renderMushaf();toast("أُضيفت إلى متشابهاتك");return;}
+  if(d.tkmsrm){const [id,i]=d.tkmsrm.split("|");const g=state.mutash.find(x=>x.id===id);if(g&&g.items[Number(i)]){const left=g.items.length-1;unlinkLoc(g.items[Number(i)]);toast(left<2?"حُذف الربط":"أُزيل الموضع");}renderMushaf();return;}
+  if(d.tkmsnote!==undefined){tkMsNote=d.tkmsnote||null;renderMushaf();const ta=document.getElementById("tkMsNoteT");if(ta)ta.focus();return;}
+  if(d.tkmsnotesave){const g=state.mutash.find(x=>x.id===d.tkmsnotesave);if(g){g.note=document.getElementById("tkMsNoteT").value.trim().slice(0,500);save();toast("حُفظت الملاحظة");}tkMsNote=null;renderMushaf();return;}
+});
+document.addEventListener("change",e=>{if(e.target&&e.target.id==="tkMsA"){tkMsFrom=e.target.value;renderMushaf();}});
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("#tkMsTog,[data-tkmst]");if(!t||!mTk)return;
   if(t.id==="tkMsTog"){tkMsOpen=!tkMsOpen;try{localStorage.setItem("quran-tkms",tkMsOpen?"1":"0");}catch(_){}renderMushaf();if(tkMsOpen){const c=document.querySelector(".tk-ms");if(c)c.scrollIntoView({block:"start",behavior:"smooth"});}}
   else{tkMsTab=t.dataset.tkmst;renderMushaf();}});
