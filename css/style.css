@@ -589,3 +589,11 @@ input[type=search],input[type=number]{min-height:42px;border-radius:12px}
 .tk-modes .icon-nav{width:34px;height:34px}
 .tk-modes .icon-nav.on{background:var(--indigo-2);color:#fff;border-color:var(--indigo-2)}
 :root[data-theme="dark"] .tk-modes .icon-nav.on{background:var(--gold-leaf);color:#0d1230}
+.tk-tf.tk-ms{margin-bottom:12px}
+.tk-ms~.tk-tf{margin-bottom:150px}
+.tk-msg{margin-top:12px;border:1px solid var(--line);border-radius:14px;padding:6px 12px 8px}
+.tk-msg.mine{border-color:color-mix(in srgb,var(--gold-leaf) 70%,var(--line))}
+.tk-msb{font-size:12px;font-weight:600;color:var(--gold);margin-top:2px}.tk-msb.bk{color:var(--muted)}
+.tk-msg .mt-it.here .mt-h .linkbtn{font-weight:700}
+.tk-here{font-size:11.5px;color:var(--indigo-2);background:var(--indigo-soft);border-radius:99px;padding:2px 9px}
+:root[data-theme="dark"] .tk-here{color:#c9d0fb}

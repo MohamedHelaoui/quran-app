@@ -248,7 +248,7 @@ function renderMushaf(){
   const cls=`mushaf${segMode()?" seg-mode":""}${H?" hafs":""}${fitOn()?" fit":""}${L15on?" m15":""}`;
   const fsSt=fitOn()&&fitCache.has(fitKey())?` style="--mfs:${fitCache.get(fitKey())}px"`:"";
   const foot=`<div class="m-foot"><button class="btn ghost" id="mPrev" ${SP[0]<=1?"disabled":""}>→ السابقة</button><span>${SP.join(" – ")}</span><button class="btn ghost" id="mNext" ${SP[SP.length-1]>=604?"disabled":""}>التالية ←</button></div>`;
-  const pagesHTML=mTk?`<div class="${cls} m-box tk-box">${list[0]&&list[0][1]>1?`<div class="s-head">سورة ${SURAHS[list[0][0]-1][0]}</div>`:""}${L15on?tkPagesHTML(list,ayaC,ayaCls,thKey):pageBody(list,0)}</div>${tkTafsirHTML()}`:spread
+  const pagesHTML=mTk?`<div class="${cls} m-box tk-box">${list[0]&&list[0][1]>1?`<div class="s-head">سورة ${SURAHS[list[0][0]-1][0]}</div>`:""}${L15on?tkPagesHTML(list,ayaC,ayaCls,thKey):pageBody(list,0)}</div>${tkMutHTML()}${tkTafsirHTML()}`:spread
     ?`<div class="m-box m-spreadbox"${fsSt}><div class="spread">${SP.map(pg=>`<div class="${cls}">${pageBody(MPI()[pg],pg)}<div class="m-pn">${pg}</div></div>`).join("")}</div>${foot}</div>`
     :`<div class="${cls} m-box"${fsSt}>${pageBody(list,SP[0])}
       ${foot}
