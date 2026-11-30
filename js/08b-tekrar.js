@@ -202,22 +202,29 @@ function tkPagesHTML(list,ayaC,ayaCls,thKey){
 function tkMutEntries(x){
   const inR=new Set(tkAyat(x).map(([s,a])=>s+":"+a)); const out=[], seen=new Set();
   const keyOf=L=>L.map(it=>it.s+":"+it.a).sort().join(",");
-  if(tkMsTab!=="book") for(const g of state.mutash){if(!g.items.some(it=>inR.has(it.s+":"+it.a)))continue;
+  if(tkMsTab==="all"||tkMsTab==="mine") for(const g of state.mutash){if(!g.items.some(it=>inR.has(it.s+":"+it.a)))continue;
     const k=keyOf(g.items); seen.add(k); out.push({mine:true,g,items:g.items,first:Math.min(...g.items.filter(it=>inR.has(it.s+":"+it.a)).map(it=>it.s*1000+it.a))});}
-  if(tkMsTab!=="mine"){loadMut(); for(const [s,a] of tkAyat(x)){const c=curAyat(s,a); if(!c.length) continue;
+  if(tkMsTab==="all"||tkMsTab==="book"){loadMut(); for(const [s,a] of tkAyat(x)){const c=curAyat(s,a); if(!c.length) continue;
     const items=[{s,a,w:null}].concat(c.map(o=>({s:o.s,a:o.a,w:null}))); const k=keyOf(items);
     if(seen.has(k)) continue; seen.add(k);
     const g=groupOf({s,a,w:null}); if(g&&items.every(it=>g.items.some(o=>o.s===it.s&&o.a===it.a))) continue;  // already linked by you
     out.push({mine:false,items,first:s*1000+a});}}
-  return {list:out.sort((p,q)=>p.first-q.first),inR};
+  // found by the app (same runs of words), for what the books and your links do not already have
+  if(tkMsTab==="all"||tkMsTab==="app") for(const [s,a] of tkAyat(x)){
+    const g=groupOf({s,a,w:null}); const cur=curAyat(s,a);
+    const c=simAyat(s,a).filter(o=>!cur.some(y=>y.s===o.s&&y.a===o.a)&&!(g&&g.items.some(it=>it.s===o.s&&it.a===o.a))).slice(0,4);
+    if(!c.length) continue;
+    const items=[{s,a,w:null}].concat(c.map(o=>({s:o.s,a:o.a,w:null}))); const k=keyOf(items);
+    if(seen.has(k)) continue; seen.add(k); out.push({mine:false,app:true,items,first:s*1000+a});}
+  return {list:out.sort((p,q)=>p.first-q.first||(p.mine?-1:q.mine?1:p.app?1:-1)),inR};
 }
 function tkMutHTML(){const x=tkItem(); if(!x) return "";
   const {list,inR}=tkMutEntries(x); const hide=mMode!==0; tkMsList=list;
   const head=`<button class="tk-tf-h" id="tkMsTog" aria-expanded="${tkMsOpen}"><span>🔀 متشابهات المقطع${tkMsTab==="all"&&MT?" ("+list.length+")":""}</span><span class="meta">${tkMsOpen?"إخفاء ▴":"إظهار ▾"}</span></button>`;
   if(!tkMsOpen) return `<div class="card tk-tf tk-ms">${head}</div>`;
-  const tabs=[["all","الكل"],["mine","ما ربطتُه"],["book","من كتب المتشابهات"]];
-  const body=!list.length?`<p class="help" style="margin-top:10px">${tkMsTab!=="mine"&&!MT?"جارٍ التحميل…":tkMsTab==="mine"?"لم تربط متشابهات في هذا المقطع بعد. اضغط على رقم آية ثم «≈ متشابه» لتربطها.":"لا متشابهات معروفة في هذا المقطع."}</p>`
-    :list.map(e=>`<div class="tk-msg${e.mine?" mine":""}">${e.mine?`<div class="tk-msb">ربطتُها</div>`:`<div class="tk-msb bk">📚 من الكتب</div>`}${e.items.map(it=>{const here=inR.has(it.s+":"+it.a);
+  const tabs=[["all","الكل"],["mine","ربطتُها"],["book","📚 الكتب"],["app","🔎 التطبيق"]];
+  const body=!list.length?`<p class="help" style="margin-top:10px">${(tkMsTab==="all"||tkMsTab==="book")&&!MT?"جارٍ التحميل…":tkMsTab==="mine"?"لم تربط متشابهات في هذا المقطع بعد. اضغط على رقم آية ثم «≈ متشابه» لتربطها.":"لا متشابهات معروفة في هذا المقطع."}</p>`
+    :list.map(e=>`<div class="tk-msg${e.mine?" mine":""}">${e.mine?`<div class="tk-msb">ربطتُها</div>`:(e.app?`<div class="tk-msb bk">🔎 وجدها التطبيق</div>`:`<div class="tk-msb bk">📚 من الكتب</div>`)}${e.items.map(it=>{const here=inR.has(it.s+":"+it.a);
       return `<div class="mt-it${here?" here":""}"><div class="mt-h"><button class="linkbtn sm" data-goloc="${it.s}:${it.a}:${it.w??""}:${it.we??""}">${esc(SURAHS[it.s-1][0])} ${it.a}</button><span class="grow"></span>${here?`<span class="tk-here">في المقطع</span>`:""}${e.mine?`<button class="mt-x" data-tkmsrm="${e.g.id}|${e.g.items.indexOf(it)}" aria-label="أزل هذا الموضع من المجموعة" title="أزل هذا الموضع">✕</button>`:""}</div>
         ${here&&hide?"":`<div class="mq">${diffHTML(it,e.items.filter(o=>o!==it))}</div>`}</div>`;}).join("")}${e.mine?(tkMsNote===e.g.id?`<textarea id="tkMsNoteT" rows="2" placeholder="كيف تفرّق بينها؟">${esc(e.g.note||"")}</textarea><div class="bar-acts"><button class="btn sm" data-tkmsnotesave="${e.g.id}">حفظ الملاحظة</button><button class="linkbtn sm" data-tkmsnote="">إلغاء</button></div>`
       :`${e.g.note?`<div class="note">📝 ${esc(e.g.note)}</div>`:""}<div class="bar-acts"><button class="linkbtn sm" data-tkmsnote="${e.g.id}">📝 ${e.g.note?"عدّل الملاحظة":"أضف ملاحظة"}</button></div>`)
