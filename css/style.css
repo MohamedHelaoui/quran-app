@@ -581,3 +581,4 @@ input[type=search],input[type=number]{min-height:42px;border-radius:12px}
 :root[data-theme="dark"] .tk-fbar .tk-inc{background:var(--amber);color:#0d1230}
 .tk-up{margin-top:14px}.tk-up summary{cursor:pointer}
 .tk-ul{list-style:none;margin:8px 0 0;padding:0}.tk-ul li{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+#tkRi{font:inherit;min-height:42px;border:1px solid var(--line);border-radius:12px;padding:9px 12px;background:var(--card);color:var(--ink)}
