@@ -56,27 +56,46 @@ function dueGroups(){return state.mutash.filter(groupDue);}
 let mq=null; // {ids, i, k, shown}
 function startMQ(all){let gs=all?state.mutash:dueGroups(); if(HUF()) gs=mtSorted(gs.slice().sort((x,y)=>state.mutash.indexOf(x)-state.mutash.indexOf(y)));if(!gs.length){toast("لا متشابهات مستحقة للمراجعة الآن");return;}
   loadQ().then(()=>{mq={ids:gs.map(g=>g.id),i:0,k:0,shown:false};setView("mquiz");}).catch(()=>toast("تعذّر تحميل المصحف"));}
-function mqPrompt(it){const ws=locWords(it);const r=locRange(it);
-  if(!r||r[0]===0){return {ctx:"",ask:r?"كيف تبدأ هذه الآية؟":"اقرأ هذه الآية"};}
-  const i0=Math.max(0,r[0]-6);return {ctx:(i0>0?"… ":"")+ws.slice(i0,r[0]).join(" "),ask:"كيف تُكمَل؟"};}
+// what helps to place an ayah among its look-alikes: the end of the ayah before it, and the words it shares with them
+// (the words that differ are left blank; that is what is asked)
+let mqOpt=(()=>{try{return Object.assign({prev:true,common:true},JSON.parse(localStorage.getItem("quran-mqopt")||"{}"));}catch(e){return {prev:true,common:true};}})();
+function mqPrev(it){
+  if(it.a===1) return `<span class="meta">أول سورة ${esc(SURAHS[it.s-1][0])}</span>`;
+  const P=ayaParts(Q.t[it.s-1][it.a-2]); const n=P.words.length, k=Math.min(n,7);
+  return `<span class="mp-txt mq-prev">${k<n?"… ":""}${esc(P.words.slice(n-k).join(" "))} ${esc(P.num)}</span>`;}
+function mqCloze(it,others){
+  const ws=locWords(it); const N=normIndex(); const [x0,x1]=locSpan(it);
+  const A=N[it.s-1][it.a-1].slice(x0,x1+1); const ok=new Array(A.length).fill(false);
+  for(const o of others){const [y0,y1]=locSpan(o);lcsMatch(A,N[o.s-1][o.a-1].slice(y0,y1+1)).forEach((v,i)=>{if(v)ok[i]=true;});}
+  let h=[], gap=0, nd=0;
+  const flush=()=>{if(gap){h.push(`<span class="q-gap mq-gap" title="${gap===1?"كلمة":gap===2?"كلمتان":gap+" كلمات"}">${"·".repeat(Math.min(gap,6))}</span>`);gap=0;}};
+  ws.slice(x0,x1+1).forEach((w,i)=>{if(A[i]&&!ok[i]){gap++;nd++;}else{flush();h.push(esc(w));}}); flush();
+  let t=h.join(" "); if(x0>0)t="… "+t; if(x1<ws.length-1)t+=" …";
+  return {html:t,nd};}
 function renderMQ(){
   const el=document.getElementById("v-mquiz");
   if(!mq||!Q){el.innerHTML=`<button class="linkbtn" data-go="today">→ اليوم</button><div class="card empty"><p class="meta">لا يوجد اختبار جارٍ.</p></div>`;return;}
   const g=state.mutash.find(x=>x.id===mq.ids[mq.i]);
   if(!g){ el.innerHTML=`<button class="linkbtn" data-go="list">→ ${HUF()?"المتشابهات":"حفظي"}</button><h2 class="page-t">مراجعة المتشابهات</h2><div class="card empty"><div class="name">أتممت ✓</div><p class="meta">راجعت ${mq.ids.length===1?"مجموعة واحدة":mq.ids.length+" مجموعات"}.</p><div class="row-btns"><button class="btn" data-go="today">العودة إلى اليوم</button></div></div>`; return; }
-  const it=g.items[mq.k]; const last=mq.k===g.items.length-1; const p=mqPrompt(it);
+  const it=g.items[mq.k]; const last=mq.k===g.items.length-1; const others=g.items.filter(o=>o!==it);
+  const cz=mqCloze(it,others);
   el.innerHTML=`<button class="linkbtn" data-mqexit="1">→ إنهاء</button>
     <h2 class="page-t">مراجعة المتشابهات</h2>
     <div class="meta" style="margin-bottom:8px">المجموعة ${mq.i+1} من ${mq.ids.length} · الموضع ${mq.k+1} من ${g.items.length}</div>
+    <div class="mq-opts"><span class="meta">أظهر لي:</span><button class="chip${mqOpt.prev?" on":""}" data-mqopt="prev">الآية التي قبلها</button><button class="chip${mqOpt.common?" on":""}" data-mqopt="common">الكلمات المشتركة</button></div>
     <div class="card"><div class="lbl" style="color:var(--muted)">سورة ${esc(SURAHS[it.s-1][0])}، الآية ${it.a}</div>
-      ${p.ctx?`<div class="mp-txt" style="margin-top:6px">${esc(p.ctx)} <span class="q-gap">؟</span></div>`:""}
-      <div class="name" style="font-size:18px;margin-top:6px">${p.ask}</div>
-      ${mq.shown?`<div class="mp-loc here" style="margin-top:10px"><div class="mp-txt">${ayaWithMark(it)}</div></div>`:`<div class="row-btns"><button class="btn" id="mqShow">أظهر الجواب</button></div>`}
+      ${mqOpt.prev?`<div class="mq-ctx"><span class="mq-k">قبلها</span>${mqPrev(it)}</div>`:""}
+      ${mq.shown?`<div class="mp-loc here" style="margin-top:10px"><div class="mp-txt">${diffHTML(it,others)}</div></div>`
+        :mqOpt.common&&cz.nd?`<div class="mq-ctx"><span class="mq-k">المشترك</span><div class="mp-txt">${cz.html}</div></div><div class="name" style="font-size:17px;margin-top:8px">ما الكلمات المختلفة هنا؟</div>`
+        :mqOpt.common&&!cz.nd?`<div class="mq-ctx"><span class="mq-k">الآية</span><div class="mp-txt">${diffHTML(it,others,{noNext:true})}</div></div><div class="name" style="font-size:17px;margin-top:8px">لفظها واحد في المواضع، فما الذي بعدها هنا؟</div>`
+        :`<div class="name" style="font-size:18px;margin-top:8px">كيف تقرأ الموضع هنا؟</div>`}
+      ${mq.shown?"":`<div class="row-btns"><button class="btn" id="mqShow">أظهر الجواب</button></div>`}
       ${mq.shown&&last?`${g.note?`<div class="note" style="margin-top:10px">📝 ${esc(g.note)}</div>`:""}
         <p class="meta" style="margin:12px 0 4px">كيف كان تمييزك لهذه المواضع؟</p>
         <div class="rate"><button class="hard" data-mqrate="hard">خلطت بينها<small>غدًا</small></button><button class="mid" data-mqrate="mid">ترددت<small>${daysTxt(Math.max(1,Math.round(INTERVALS[Math.min(g.lv||0,INTERVALS.length-1)]/2)))}</small></button><button class="easy" data-mqrate="easy">ميّزتها<small>${daysTxt(INTERVALS[Math.min((g.lv||0)+1,INTERVALS.length-1)])}</small></button></div>`
        :mq.shown?`<div class="row-btns"><button class="btn" id="mqNext">الموضع التالي</button></div>`:""}
     </div>`;
+  el.querySelectorAll("[data-mqopt]").forEach(b=>b.onclick=()=>{mqOpt[b.dataset.mqopt]=!mqOpt[b.dataset.mqopt];try{localStorage.setItem("quran-mqopt",JSON.stringify(mqOpt));}catch(_){}renderMQ();});
   const sh=document.getElementById("mqShow"); if(sh) sh.onclick=()=>{mq.shown=true;renderMQ();};
   const nx=document.getElementById("mqNext"); if(nx) nx.onclick=()=>{mq.k++;mq.shown=false;renderMQ();};
 }
