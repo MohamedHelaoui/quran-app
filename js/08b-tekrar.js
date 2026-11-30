@@ -1,0 +1,123 @@
+// ---- «التكرار» (huffaz mode): repeat one passage many times until it settles ----
+// A passage is a quarter hizb, some pages, or ayat; it is kept in «مراجعتي» (k:"t") until the count is reached.
+// The repetition screen shows only that passage (in the mushaf view, with its own bar), with the display modes,
+// and mistakes and mutashabihat recorded there go to the same lists as in the mushaf.
+// Start of each quarter hizb, in Qalun numbering (from the standard 240 quarters, aligned to the ۞ signs of the Qalun mushaf)
+const RUB=[[1,1],[2,25],[2,43],[2,59],[2,75],[2,91],[2,105],[2,123],[2,141],[2,157],[2,176],[2,188],[2,201],[2,217],[2,231],[2,241],[2,251],[2,262],[2,271],[2,282],[3,15],[3,33],[3,51],[3,74],[3,91],[3,113],[3,133],[3,153],[3,171],[3,186],[4,1],[4,11],[4,24],[4,36],[4,57],[4,73],[4,86],[4,99],[4,113],[4,134],[4,147],[4,165],[5,1],[5,13],[5,29],[5,43],[5,51],[5,69],[5,84],[5,99],[5,113],[6,14],[6,37],[6,60],[6,75],[6,96],[6,112],[6,128],[6,141],[6,152],[7,1],[7,30],[7,46],[7,64],[7,87],[7,116],[7,142],[7,156],[7,171],[7,188],[8,1],[8,22],[8,41],[8,61],[9,1],[9,19],[9,34],[9,46],[9,61],[9,76],[9,94],[9,112],[9,124],[10,11],[10,26],[10,53],[10,71],[10,93],[11,6],[11,24],[11,41],[11,61],[11,83],[11,105],[12,10],[12,33],[12,53],[12,77],[12,101],[13,5],[13,21],[13,36],[14,13],[14,30],[15,1],[15,49],[16,1],[16,30],[16,51],[16,75],[16,90],[16,111],[17,1],[17,23],[17,50],[17,70],[17,99],[18,17],[18,30],[18,49],[18,74],[18,98],[19,21],[19,59],[20,1],[20,54],[20,81],[20,108],[21,1],[21,30],[21,51],[21,82],[22,1],[22,19],[22,36],[22,58],[23,1],[23,39],[23,76],[24,1],[24,21],[24,35],[24,51],[25,1],[25,21],[25,53],[26,1],[26,50],[26,111],[26,181],[27,1],[27,27],[27,58],[27,84],[28,11],[28,29],[28,51],[28,76],[29,1],[29,25],[29,46],[30,1],[30,29],[30,53],[31,21],[32,11],[33,1],[33,18],[33,31],[33,49],[33,60],[34,10],[34,24],[34,46],[35,15],[35,41],[36,27],[36,59],[37,22],[37,83],[37,145],[38,20],[38,51],[39,9],[39,31],[39,51],[40,1],[40,21],[40,41],[40,66],[41,8],[41,24],[41,46],[42,11],[42,25],[42,48],[43,23],[43,57],[44,16],[45,13],[46,1],[46,20],[47,11],[47,34],[48,18],[49,1],[49,14],[50,27],[51,31],[52,22],[53,26],[54,10],[55,1],[56,1],[56,78],[57,15],[58,1],[58,14],[59,11],[60,7],[62,1],[63,4],[65,1],[66,1],[67,1],[68,1],[69,1],[70,19],[72,1],[73,18],[75,1],[76,19],[78,1],[80,1],[82,1],[84,1],[87,1],[90,1],[94,1],[100,9]];
+let mTk=null, mTkBack=null, tkAddTy="q", tkEditKey=null, tkDoneOpen=false;
+function tkKey(x){return "t"+x.s+":"+x.a+"-"+x.s2+":"+x.a2;}
+function tkItem(){return mTk?state.rv.find(x=>x.k==="t"&&tkKey(x)===mTk)||null:null;}
+function lastAya(s){return SURAHS[s-1][1];}
+function prevAya(s,a){return a>1?[s,a-1]:[s-1,lastAya(s-1)];}
+function rubRange(h,q){const i=(h-1)*4+(q-1);const [s,a]=RUB[i];const [s2,a2]=i+1<RUB.length?prevAya(...RUB[i+1]):[114,lastAya(114)];return {s,a,s2,a2};}
+function tkAyat(x){const o=[];for(let s=x.s;s<=x.s2;s++){const f=s===x.s?x.a:1,t=s===x.s2?x.a2:lastAya(s);for(let a=f;a<=t;a++)o.push([s,a]);}return o;}
+function tkList(){const x=tkItem();return x?tkAyat(x):[];}
+function tkRangeTxt(x){const n1=SURAHS[x.s-1][0],n2=SURAHS[x.s2-1][0];
+  if(x.s===x.s2) return x.a===1&&x.a2===lastAya(x.s)?"سورة "+n1+" كاملة":"سورة "+n1+" "+x.a+"–"+x.a2;
+  return "من "+n1+" "+x.a+" إلى "+n2+" "+x.a2;}
+function tkTitle(x){if(x.ty==="q")return "الحزب "+x.h+" · الربع "+x.q;if(x.ty==="p")return x.p===x.p2?"صفحة "+x.p:"من صفحة "+x.p+" إلى صفحة "+x.p2;return tkRangeTxt(x);}
+function tkSub(x){return (x.ty==="a"?"":tkRangeTxt(x)+" · ")+ayatTxt(tkAyat(x).length);}
+function tkMistKeys(x){const o=[];tkAyat(x).forEach(([s,a])=>{if(state.mistakes[s+":"+a])o.push(s+":"+a);});return o;}
+function tkAdd(r,extra){
+  const x=normTk(Object.assign({k:"t",n:state.tk.n,c:0},r,extra||{})); if(!x){toast("المقطع غير صحيح");return false;}
+  if(state.rv.some(y=>y.k==="t"&&tkKey(y)===tkKey(x))){toast("هذا المقطع في التكرار من قبل");return false;}
+  state.tk.n=x.n; state.rv.push(x); save(); render(); toast(tkTitle(x)+" أُضيف للتكرار ("+x.n+" مرة)"); return true;}
+function tkItemHTML(x,i,L){const ks=tkMistKeys(x);const k=tkKey(x);const pct=Math.round(100*x.c/x.n);const done=x.c>=x.n;const ed=tkEditKey===k;
+  return `<div class="item rv tk${done?" rv-done":""}"><div class="top"><div class="num tk-num" aria-hidden="true">↻</div>
+    <div class="grow"><div class="name">${esc(tkTitle(x))}</div><div class="meta">${esc(tkSub(x))}</div></div>
+    <div class="rv-ord"><button data-rvup="${i}" ${i===0?"disabled":""} aria-label="إلى الأعلى">▲</button><button data-rvdn="${i}" ${i===L.length-1?"disabled":""} aria-label="إلى الأسفل">▼</button></div></div>
+    <div class="tk-prog"><div class="progress"><i style="width:${pct}%"></i></div><span>${x.c} / ${x.n}</span></div>
+    ${ks.length?mistBtnHTML("rt"+k,ks):""}
+    ${ed?tkEditHTML(x):""}
+    <div class="links"><button class="linkbtn" data-tkedit="${i}">${ed?"إغلاق التعديل":"⚙ تعديل"}</button><button class="linkbtn" data-rvdel="${i}" style="color:var(--red)">✕ إزالة</button></div>
+    <button class="btn rv-chk" data-tkopen="${i}">${done?"✓ أتممت · افتح":x.c?"↻ واصل التكرار":"↻ ابدأ التكرار"}</button></div>`;}
+function surOpts(sel){return SURAHS.map((s,j)=>`<option value="${j+1}" ${j+1===sel?"selected":""}>${j+1}. ${s[0]}</option>`).join("");}
+function tkEditHTML(x){
+  return `<div class="editor tk-ed">
+    <div class="tk-row"><span class="meta">من</span><select id="tkeS">${surOpts(x.s)}</select><label class="meta">آية <input type="number" id="tkeA" min="1" value="${x.a}"></label></div>
+    <div class="tk-row"><span class="meta">إلى</span><select id="tkeS2">${surOpts(x.s2)}</select><label class="meta">آية <input type="number" id="tkeA2" min="1" value="${x.a2}"></label></div>
+    <div class="tk-row"><label class="meta">العدد المطلوب <input type="number" id="tkeN" min="1" max="10000" value="${x.n}"></label><label class="meta">كرّرت <input type="number" id="tkeC" min="0" value="${x.c}"></label></div>
+    <div class="row-btns" style="justify-content:flex-start;margin-top:8px"><button class="btn" id="tkeSave">حفظ</button><button class="btn ghost" id="tkeReset">تصفير العدّ</button></div></div>`;}
+function tkAddHTML(){
+  const T=tkAddTy; const hz=Array.from({length:60},(_,j)=>`<option value="${j+1}">الحزب ${j+1}</option>`).join("");
+  return `<div class="card tk-add" style="margin-top:14px"><div style="font-weight:600">تكرار مقطع</div>
+    <p class="help" style="margin-top:2px">مقطع تكرّره عددًا من المرات حتى يرسخ. يبقى هنا حتى تتمّ العدد${state.tk.auto?"، ثم يُزال وحده":""}.</p>
+    <div class="seg-ctl tk-ty" role="group" aria-label="نوع المقطع">${[["q","ربع حزب"],["p","صفحات"],["a","من آية إلى آية"]].map(([k,n])=>`<button data-tkty="${k}" class="${T===k?"on":""}">${n}</button>`).join("")}</div>
+    ${T==="q"?`<div class="tk-row"><select id="tkH" aria-label="الحزب">${hz}</select><select id="tkQ" aria-label="الربع">${[1,2,3,4].map(q=>`<option value="${q}">الربع ${q}</option>`).join("")}</select></div><p class="meta" id="tkQtxt" style="margin:6px 2px 0"></p>`:
+      T==="p"?`<div class="tk-row"><label class="meta">من صفحة <input type="number" id="tkP" min="1" max="604" placeholder="50"></label><label class="meta">إلى صفحة <input type="number" id="tkP2" min="1" max="604" placeholder="اختياري"></label></div>`:
+      `<div class="tk-row"><select id="tkS" aria-label="السورة">${surOpts(2)}</select></div><div class="tk-row"><label class="meta">من آية <input type="number" id="tkA" min="1" value="1"></label><label class="meta">إلى آية <input type="number" id="tkA2" min="1" placeholder="آخر السورة"></label></div>`}
+    <div class="tk-row"><label class="meta">عدد المرات <input type="number" id="tkN" min="1" max="10000" value="${state.tk.n}"></label><button class="btn" id="tkAddBtn">＋ أضف للتكرار</button></div>
+    <label class="setting" style="cursor:pointer;margin-top:12px"><span class="meta" style="color:var(--ink)">أزِل المقطع وحده حين أتمّ العدد</span><input type="checkbox" id="tkAuto" ${state.tk.auto?"checked":""} style="width:22px;height:22px;flex:none"></label>
+    ${state.tkDone.length?`<details class="tk-hist" ${tkDoneOpen?"open":""} id="tkHist"><summary class="meta">ما أتممت تكراره (${state.tkDone.length})</summary><ul>${state.tkDone.slice().reverse().slice(0,30).map(d=>`<li>${esc(d.l)} · ${d.n} مرة · ${esc(fmtDayAr(d.d))}</li>`).join("")}</ul></details>`:""}
+  </div>`;}
+function fmtDayAr(d){const [y,m,dd]=d.split("-").map(Number);try{return new Date(y,m-1,dd).toLocaleDateString("ar-u-nu-latn",{day:"numeric",month:"long"});}catch(e){return d;}}
+function tkBindAdd(){
+  const q=document.getElementById("tkH");
+  const upd=()=>{const t=document.getElementById("tkQtxt");if(t&&q){const r=rubRange(+q.value,+document.getElementById("tkQ").value);t.textContent=tkRangeTxt(r)+" · "+ayatTxt(tkAyat(r).length);}};
+  if(q){q.onchange=upd;document.getElementById("tkQ").onchange=upd;upd();}
+  const ab=document.getElementById("tkAddBtn"); if(!ab) return;
+  ab.onclick=()=>{const n=Math.round(Number(document.getElementById("tkN").value));if(!(n>=1&&n<=10000)){toast("أدخل عدد المرات (من 1 إلى 10000)");return;}
+    if(tkAddTy==="q"){const h=+q.value,qq=+document.getElementById("tkQ").value;tkAdd(rubRange(h,qq),{ty:"q",h,q:qq,n});}
+    else if(tkAddTy==="p"){const p=Math.round(Number(document.getElementById("tkP").value));const v2=document.getElementById("tkP2").value;const p2=v2===""?p:Math.round(Number(v2));
+      if(!(p>=1&&p<=604&&p2>=1&&p2<=604)){toast("أدخل رقم صفحة بين 1 و604");return;}
+      const a=Math.min(p,p2),b=Math.max(p,p2);
+      loadQ().then(()=>{const f=PAGE_IDX[a][0],l=PAGE_IDX[b][PAGE_IDX[b].length-1];tkAdd({s:f[0],a:f[1],s2:l[0],a2:l[1]},{ty:"p",p:a,p2:b,n});}).catch(()=>toast("تعذّر تحميل المصحف"));}
+    else {const s=+document.getElementById("tkS").value,L=lastAya(s);const a=Math.round(Number(document.getElementById("tkA").value))||1;const v2=document.getElementById("tkA2").value;const a2=v2===""?L:Math.round(Number(v2));
+      if(!(a>=1&&a<=L&&a2>=a&&a2<=L)){toast("الآيات من 1 إلى "+L+" في سورة "+SURAHS[s-1][0]);return;}
+      tkAdd({s,a,s2:s,a2},{ty:"a",n});}};
+}
+function tkBindEdit(){
+  const sv=document.getElementById("tkeSave"); if(!sv) return; const x=state.rv.find(y=>y.k==="t"&&tkKey(y)===tkEditKey); if(!x) return;
+  sv.onclick=()=>{const g=id=>Math.round(Number(document.getElementById(id).value));
+    const r={s:g("tkeS"),a:g("tkeA"),s2:g("tkeS2"),a2:g("tkeA2")}; const n=g("tkeN"), c=g("tkeC");
+    if(!(r.a>=1&&r.a<=lastAya(r.s)&&r.a2>=1&&r.a2<=lastAya(r.s2))||r.s2<r.s||(r.s2===r.s&&r.a2<r.a)){toast("تحقّق من بداية المقطع ونهايته");return;}
+    if(!(n>=1&&n<=10000)){toast("أدخل عدد المرات (من 1 إلى 10000)");return;}
+    const moved=r.s!==x.s||r.a!==x.a||r.s2!==x.s2||r.a2!==x.a2;
+    const y=normTk(Object.assign({},x,r,{n,c:Math.max(0,Math.min(n,c||0))},moved?{ty:"a"}:{}));
+    if(moved&&state.rv.some(z=>z!==x&&z.k==="t"&&tkKey(z)===tkKey(y))){toast("هذا المقطع في التكرار من قبل");return;}
+    Object.keys(x).forEach(k=>delete x[k]); Object.assign(x,y); tkEditKey=null; save(); render(); toast("حُفظ");};
+  document.getElementById("tkeReset").onclick=()=>{document.getElementById("tkeC").value=0;};
+}
+function tkOpen(x){
+  loadQ().then(()=>{mTk=tkKey(x);mTkBack=null;mSel=null;selAnchor=null;linkFrom=null;linkTo=null;mHi=null;tfOpen=false;mtOpen=false;clearRev();setView("mushaf");tkTabs();window.scrollTo(0,0);}).catch(()=>toast("تعذّر تحميل المصحف"));}
+function tkTabs(){document.querySelectorAll(".tabbar button").forEach(b=>b.classList.toggle("on",b.dataset.v==="today"));}
+function tkExit(){mTk=null;mTkBack=null;mSel=null;clearRev();setView("today");}
+function tkTopHTML(){const x=tkItem(); if(!x) return "";
+  const done=x.c>=x.n;
+  return `<div class="tk-top"><button class="icon-nav" id="tkBack" aria-label="رجوع إلى مراجعتي">→</button><div class="grow"><div class="tk-t">${esc(tkTitle(x))}</div><div class="meta">${esc(tkSub(x))}</div></div></div>
+    <div class="tk-modes"><div class="seg-ctl" role="group" aria-label="طريقة العرض">${["عرض","أول كلمة","إخفاء"].map((t,i)=>`<button data-mmode="${i}" class="${mMode===i?"on":""}">${t}</button>`).join("")}</div>
+      <button class="linkbtn sm" id="tkSettled" style="color:var(--red)">رسخ، أزِله</button></div>
+    <p class="help" style="margin:2px 0 8px">${segMode()?"اضغط على الآية لتظهر جملة جملة، ومطوّلًا على كلمة لتسجيل خطأ أو متشابه.":mMode===1?"اضغط على الآية لتظهر كاملة. بعد كل مرة تختفي من جديد.":"اضغط على كلمة أو على رقم الآية لتسجيل خطأ أو ربط متشابه."}</p>
+    ${mSel?"":`<div class="tk-bar">${done?`<div class="tk-done"><b>✓ أتممت ${x.n} مرة</b><div class="tk-acts"><button class="btn ghost" id="tkMore">＋10 مرات</button><button class="btn" id="tkRemove">أزِله من مراجعتي</button></div></div>`
+      :`<button class="tk-dec" id="tkDec" ${x.c?"":"disabled"} aria-label="إنقاص واحدة">−1</button><button class="tk-inc" id="tkInc"><span class="tk-c">${x.c} <small>/ ${x.n}</small></span><span class="tk-l">أتممت مرة</span></button>`}
+      <div class="tk-pg"><i style="width:${Math.round(100*x.c/x.n)}%"></i></div></div>`}`;}
+function tkFinish(x){
+  state.tkDone.push({l:tkTitle(x)+(x.ty==="a"?"":" ("+tkRangeTxt(x)+")"),n:x.n,d:today()}); if(state.tkDone.length>200)state.tkDone=state.tkDone.slice(-200);
+  state.rv=state.rv.filter(y=>y!==x);}
+function tkBind(){
+  const x=tkItem(); if(!x){tkExit();return;}
+  document.getElementById("tkBack").onclick=tkExit;
+  const st=document.getElementById("tkSettled"); st.onclick=()=>{if(st.dataset.confirm){tkFinish(x);save();tkExit();toast(tkTitle(x)+" أُزيل من مراجعتي");}else{st.dataset.confirm="1";st.textContent="أزِله؟ اضغط مرة أخرى";setTimeout(()=>{if(st.isConnected){delete st.dataset.confirm;st.textContent="رسخ، أزِله";}},3000);}};
+  const inc=document.getElementById("tkInc"); if(inc) inc.onclick=()=>{const t=today();x.c=Math.min(x.n,x.c+1);x.d=t;state.tkl[t]=(state.tkl[t]||0)+1;
+    clearRev();
+    if(x.c>=x.n&&state.tk.auto){tkFinish(x);save();tkExit();toast("أتممت تكرار "+tkTitle(x)+" "+x.n+" مرة ✓");return;}
+    save();renderMushaf();if(mMode)window.scrollTo(0,0);};
+  const dec=document.getElementById("tkDec"); if(dec) dec.onclick=()=>{if(!x.c)return;const t=today();x.c--;if(state.tkl[t]){state.tkl[t]--;if(!state.tkl[t])delete state.tkl[t];}save();renderMushaf();};
+  const mo=document.getElementById("tkMore"); if(mo) mo.onclick=()=>{x.n=Math.min(10000,x.n+10);save();renderMushaf();};
+  const rm=document.getElementById("tkRemove"); if(rm) rm.onclick=()=>{tkFinish(x);save();tkExit();toast(tkTitle(x)+" أُزيل من مراجعتي");};
+}
+function tkBackHTML(){return mTkBack?`<div class="tk-return"><span class="meta">أنت في المصحف</span><button class="btn sm" id="tkReturn">↩ العودة إلى التكرار</button></div>`:"";}
+// leave the repetition screen for the whole mushaf (to link a mutashabih elsewhere, or to open a linked place); it can be resumed
+function tkPause(){if(mTk){mTkBack=mTk;mTk=null;}}
+function tkResume(){if(mTkBack){mTk=mTkBack;mTkBack=null;mSel=null;selAnchor=null;noteEdit=false;clearRev();tkTabs();}}
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-tkty],[data-tkopen],[data-tkedit],#tkReturn,#tkAuto,#tkHist>summary");if(!t)return;const d=t.dataset;
+  if(t.id==="tkReturn"){tkResume();renderMushaf();window.scrollTo(0,0);return;}
+  if(t.id==="tkAuto"){state.tk.auto=t.checked;save();toast(t.checked?"يُزال المقطع وحده حين تتمّ العدد":"يبقى المقطع بعد إتمام العدد حتى تزيله");return;}
+  if(t.tagName==="SUMMARY"){tkDoneOpen=!document.getElementById("tkHist").open;return;}
+  if(d.tkty){tkAddTy=d.tkty;render();return;}
+  const i=Number(d.tkopen??d.tkedit);const x=state.rv[i];if(!x||x.k!=="t")return;
+  if(d.tkopen!==undefined)tkOpen(x);
+  else if(d.tkedit!==undefined){tkEditKey=tkEditKey===tkKey(x)?null:tkKey(x);render();}
+});
+// tabs leave the repetition screen
+document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest(".tabbar button")){mTk=null;mTkBack=null;}},true);

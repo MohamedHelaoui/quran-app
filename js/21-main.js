@@ -81,7 +81,7 @@ let toastTimer=null;
 function toast(msg,withUndo){
   const el=document.getElementById("toast");
   el.innerHTML=`<span>${esc(msg)}</span>`+(withUndo?`<button id="undoBtn">تراجع</button>`:"");
-  const bar=document.querySelector(".aya-bar");el.style.bottom=bar?(window.innerHeight-bar.getBoundingClientRect().top+8)+"px":"";
+  const bar=document.querySelector(".aya-bar")||document.querySelector(".tk-bar");el.style.bottom=bar?(window.innerHeight-bar.getBoundingClientRect().top+8)+"px":"";
   el.classList.remove("hidden");
   if(withUndo) document.getElementById("undoBtn").onclick=undo;
   clearTimeout(toastTimer); toastTimer=setTimeout(hideToast,4500);

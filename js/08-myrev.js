@@ -3,7 +3,7 @@ function revOk(d){return HUF()?(state.log[d]||0)>0:(state.rH[d]||0)>=state.goalH
 function rvHas(k,n){return state.rv.some(x=>x.k===k&&x.n===n);}
 function rvAdd(k,n){if(rvHas(k,n)){toast("موجودة في مراجعتي من قبل");return;}state.rv.push({k,n});save();render();toast((k==="p"?"صفحة "+n:unitName({k,n}))+" أُضيفت إلى مراجعتي");}
 function rvPageRange(p){if(!PAGE_IDX)return null;const l=PAGE_IDX[p];if(!l||!l.length)return null;return {f:l[0],t:l[l.length-1]};}
-function rvTitle(x){if(x.k==="r")return "من صفحة "+x.n+" إلى صفحة "+x.e;if(x.k!=="p")return unitName(x);return "صفحة "+x.n;}
+function rvTitle(x){if(x.k==="t")return tkTitle(x);if(x.k==="r")return "من صفحة "+x.n+" إلى صفحة "+x.e;if(x.k!=="p")return unitName(x);return "صفحة "+x.n;}
 function rvSub(x){if(x.k==="g"){const [a,b]=unitSur(x);let h=0;for(let n=a;n<=b;n++)h+=HIZB[n-1];return "من سورة "+SURAHS[a-1][0]+" إلى سورة "+SURAHS[b-1][0]+" · "+fmtH(h)+" حزب";}if(x.k==="s")return SURAHS[x.n-1][1]+" آية · "+fmtH(HIZB[x.n-1])+" حزب";const r=rvPageRange(x.n),r2=x.k==="r"?rvPageRange(x.e):r;if(!r||!r2)return "";const [s1,a1]=r.f,[s2,a2]=r2.t;if(x.k==="r")return pagesTxt(x.e-x.n+1)+" · سورة "+SURAHS[s1-1][0]+" "+a1+" – "+(s1===s2?"":"سورة "+SURAHS[s2-1][0]+" ")+a2;return s1===s2?"سورة "+SURAHS[s1-1][0]+" "+a1+"–"+a2:"سورة "+SURAHS[s1-1][0]+" "+a1+" – سورة "+SURAHS[s2-1][0]+" "+a2;}
 function rvSize(x){if(x.k==="p")return 60/604;if(x.k==="r")return (x.e-x.n+1)*60/604;const [a,b]=unitSur(x);let h=0;for(let n=a;n<=b;n++)h+=HIZB[n-1];return h;}
 function rvMistKeys(x){if(x.k!=="p"&&x.k!=="r")return unitKeys(x);if(!PAGE_IDX)return [];const o=[];for(let p=x.n;p<=(x.k==="r"?x.e:x.n);p++)PAGE_IDX[p].forEach(([s0,a])=>{const k=s0+":"+a;if(state.mistakes[k])o.push(k);});return o;}
@@ -15,10 +15,10 @@ function rvDaysAgo(x){if(!x.d)return "لم تُراجع بعد";const k=diffDays
 function renderMyRev(){
   const el=document.getElementById("v-today"); const L=state.rv; const t=today();
   if(!PAGE_IDX&&L.some(x=>x.k==="p"||x.k==="r")){loadQ().then(()=>{if(view==="today")render();}).catch(()=>{});}
-  const done=L.filter(x=>x.d===t).length;
+  const done=L.filter(x=>x.d===t&&x.k!=="t").length;
   el.innerHTML=`<h2 class="page-t">مراجعتي</h2>
     ${L.length?`<p class="meta" style="margin:-6px 0 10px">${L.length===1?"عنصر واحد":L.length===2?"عنصران":L.length<=10?L.length+" عناصر":L.length+" عنصرًا"} · راجعت اليوم ${done} · رتّبها كما تريد بالأسهم</p>`:`<div class="card empty"><p class="meta">أضف ما تريد مراجعته: سورة كاملة أو صفحة. من هنا، أو من المصحف بزرّي «＋ الصفحة» و«＋ السورة».</p></div>`}
-    ${L.map((x,i)=>{const ks=rvMistKeys(x);const dn=x.d===t;
+    ${L.map((x,i)=>{if(x.k==="t")return tkItemHTML(x,i,L);const ks=rvMistKeys(x);const dn=x.d===t;
       return `<div class="item rv${dn?" rv-done":""}"><div class="top"><div class="num">${x.k==="p"||x.k==="r"?"ص":unitNum(x)}</div>
         <div class="grow"><div class="name">${rvTitle(x)}</div><div class="meta">${esc(rvSub(x))}</div><div class="meta">${rvDaysAgo(x)}</div></div>
         <div class="rv-ord"><button data-rvup="${i}" ${i===0?"disabled":""} aria-label="إلى الأعلى">▲</button><button data-rvdn="${i}" ${i===L.length-1?"disabled":""} aria-label="إلى الأسفل">▼</button></div></div>
@@ -27,7 +27,8 @@ function renderMyRev(){
         <button class="btn${dn?" ghost":""} rv-chk" data-rvchk="${i}">${dn?"✓ راجعتها اليوم":"راجعتها"}</button></div>`;}).join("")}
     <div class="card" style="margin-top:14px"><div style="font-weight:600">إضافة</div>
       <div class="seg-form" style="margin-top:8px"><select id="rvS" style="font:inherit;border:1px solid var(--line);border-radius:10px;padding:6px;background:var(--card);color:var(--ink);flex:1">${unitList().map(u=>`<option value="${u.k}${u.n}">${u.k==="s"?u.n+". "+SURAHS[u.n-1][0]:unitName(u)}</option>`).join("")}</select><button class="btn" id="rvSAdd">＋ أضف</button></div>
-      <div class="seg-form" style="margin-top:8px"><label class="meta">من صفحة <input type="number" id="rvP" min="1" max="604" placeholder="50"></label><label class="meta">إلى صفحة <input type="number" id="rvP2" min="1" max="604" placeholder="اختياري"></label><button class="btn" id="rvPAdd">＋ أضف</button></div></div>`;
+      <div class="seg-form" style="margin-top:8px"><label class="meta">من صفحة <input type="number" id="rvP" min="1" max="604" placeholder="50"></label><label class="meta">إلى صفحة <input type="number" id="rvP2" min="1" max="604" placeholder="اختياري"></label><button class="btn" id="rvPAdd">＋ أضف</button></div></div>${tkAddHTML()}`;
+  tkBindAdd(); tkBindEdit();
   document.getElementById("rvSAdd").onclick=()=>{const v=document.getElementById("rvS").value;rvAdd(v[0],Number(v.slice(1)));};
   document.getElementById("rvPAdd").onclick=()=>{const p=Math.round(Number(document.getElementById("rvP").value));const v2=document.getElementById("rvP2").value;const q=v2===""?p:Math.round(Number(v2));
     if(!(p>=1&&p<=604)||!(q>=1&&q<=604)){toast("أدخل رقم صفحة بين 1 و604");return;}
@@ -65,7 +66,7 @@ function hufTailHTML(){
     ${top.length?(topOpen?mistListHTML(top,true):""):`<p class="meta">لم تسجّل أي خطأ بعد. في المصحف، اضغط على الآية التي أخطأت فيها.</p>`}</details>`;
 }
 // the day's goals in the stats tab: built-in ones (some on by default) and the person's own habits; each can be shown or hidden
-const TG_BUILTIN=[["rv","مراجعتي",1],["msh","مراجعة المتشابهات",1],["kh","ورد الختمة",1],["qada","قضاء الفوائت",1],["sabah","أذكار الصباح",1],["masa","أذكار المساء",1],["nawm","أذكار النوم",0],["tsb","المسبحة",0]];
+const TG_BUILTIN=[["rv","مراجعتي",1],["tk","التكرار",1],["msh","مراجعة المتشابهات",1],["kh","ورد الختمة",1],["qada","قضاء الفوائت",1],["sabah","أذكار الصباح",1],["masa","أذكار المساء",1],["nawm","أذكار النوم",0],["tsb","المسبحة",0]];
 function tgOn(id){const b=TG_BUILTIN.find(x=>x[0]===id);const def=b?!!b[2]:true;return def?!state.tg.hide.includes(id):state.tg.show.includes(id);}
 function tgSet(id,on){const b=TG_BUILTIN.find(x=>x[0]===id);const def=b?!!b[2]:true;state.tg.hide=state.tg.hide.filter(x=>x!==id);state.tg.show=state.tg.show.filter(x=>x!==id);if(on!==def)(on?state.tg.show:state.tg.hide).push(id);save();}
 let tgEdit=false;
@@ -85,9 +86,10 @@ document.addEventListener("click",e=>{const t=e.target;if(!t||!t.id)return;
 document.addEventListener("change",e=>{const t=e.target;if(t&&t.dataset&&t.dataset.tgid){tgSet(t.dataset.tgid,t.checked);renderStats();}});
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target&&e.target.id==="tgNew"){const b=document.getElementById("tgAdd");if(b)b.click();}});
 function todaySummaryHTML(){
-  const t=today(); const tasks=[]; const L=state.rv;
+  const t=today(); const tasks=[]; const L=state.rv.filter(x=>x.k!=="t");
   if(tgOn("rv")&&L.length){const dn=L.filter(x=>x.d===t).length;tasks.push({n:"مراجعتي",ok:dn>0,v:dn+" / "+L.length,act:'data-go="today"'});}
   if(tgOn("msh")){const dg=dueGroups().length; if(dg) tasks.push({n:"مراجعة المتشابهات",ok:false,v:dg===1?"مجموعة واحدة":dg+" مجموعات",act:'data-mqstart="due"'}); else if(state.mlog&&state.mlog[t]) tasks.push({n:"مراجعة المتشابهات",ok:true,v:"تمّت",act:'data-mqstart="all"'});}
+  {const tkN=state.tkl[t]||0, tkL=state.rv.filter(x=>x.k==="t").length; if(tgOn("tk")&&(tkL||tkN)) tasks.push({n:"التكرار",ok:tkN>0,v:tkN?tkN+" مرة":tkL===1?"مقطع واحد":tkL+" مقاطع",act:'data-go="today"'});}
   const khS=khStatus(); if(tgOn("kh")&&khS&&!khS.finished) tasks.push({n:"ورد الختمة",ok:khS.k.pos>khS.todayEnd,v:khS.k.pos>khS.todayEnd?"تمّ":"ص "+khS.k.pos+"–"+khS.todayEnd,act:'data-go="khatma"'});
   const qt=qadaToday(); if(tgOn("qada")&&qt&&qadaLeftTotal()+qt.dT>0&&qt.qT) tasks.push({n:"قضاء الفوائت",ok:qt.ok,v:qt.dT+" / "+qt.qT,act:'data-go="qada"'});
   ["sabah","masa","nawm"].filter(tgOn).forEach(k=>{const c=ADHKAR.find(x=>x.k===k);if(!c)return;const ok=(state.adhLog[t]||[]).includes(k);tasks.push({n:c.n,ok,v:ok?"تمّت":"",act:`data-goadh="${k}"`});});

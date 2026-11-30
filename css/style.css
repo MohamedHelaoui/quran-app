@@ -540,3 +540,30 @@ input[type=search],input[type=number]{min-height:42px;border-radius:12px}
 .page-t{margin-top:4px}
 .empty{padding:36px 18px}
 :root[data-theme="dark"] select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa0c2' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")}
+
+/* ===== التكرار (v56) ===== */
+.c-tk{background:#8a5cc4}:root[data-theme="dark"] .c-tk{background:#c3a4f0}
+.tk-num{font-size:18px}
+.item.tk{border-inline-start-color:#8a5cc4}
+.tk-prog{display:flex;align-items:center;gap:10px;margin-top:8px}.tk-prog .progress{flex:1;margin:0}.tk-prog span{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tk-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.tk-row select{flex:1;min-width:120px}.tk-row label{display:flex;align-items:center;gap:6px}.tk-row input[type=number]{width:84px;text-align:center}
+.tk-ty{display:flex;margin-top:10px}.tk-ty button{flex:1}
+.tk-hist{margin-top:10px}.tk-hist summary{cursor:pointer}.tk-hist ul{margin:6px 0 0;padding-inline-start:18px;font-size:13.5px}
+.tk-top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.tk-t{font-family:var(--kufi);font-weight:600;font-size:21px;color:var(--indigo-2);line-height:1.3}
+:root[data-theme="dark"] .tk-t{color:#c9d0fb}
+.tk-modes{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.tk-box{margin-bottom:150px}
+.tk-box>.s-head:first-child{margin-top:0}
+.tk-bar{position:fixed;bottom:calc(72px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 24px));z-index:8;display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px;box-shadow:0 10px 30px rgba(15,20,60,.18)}
+.tk-inc{flex:1;border:0;border-radius:14px;background:var(--indigo-2);color:#fff;font:inherit;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none;transition:transform .1s}
+.tk-inc:active{transform:scale(.98)}
+.tk-c{font-family:var(--kufi);font-size:28px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}.tk-c small{font-size:15px;opacity:.75;font-family:"Readex Pro",sans-serif;font-weight:400}
+.tk-l{font-size:15px;font-weight:500}
+.tk-dec{border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:14px;font:inherit;font-size:14px;padding:0 14px;cursor:pointer}
+.tk-dec:disabled{opacity:.4}
+.tk-pg{flex-basis:100%;height:4px;border-radius:99px;background:var(--indigo-soft);overflow:hidden}.tk-pg i{display:block;height:100%;background:linear-gradient(90deg,var(--gold-leaf),var(--gold))}
+.tk-done{flex:1;text-align:center;padding:4px}.tk-done b{color:var(--green);display:block;margin-bottom:8px}.tk-acts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+:root[data-theme="dark"] .tk-inc{background:var(--gold-leaf);color:#0d1230}
+.tk-return{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--gold-soft);border-radius:12px;padding:8px 12px;margin-bottom:10px}

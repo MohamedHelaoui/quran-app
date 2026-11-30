@@ -4,9 +4,9 @@ const WD=["الإثنين","الثلاثاء","الأربعاء","الخميس",
 function hijriParts(d){try{const [y,m,dd]=d.split("-").map(Number);const f=new Intl.DateTimeFormat("ar-u-ca-islamic-umalqura-nu-latn",{day:"numeric",month:"long",year:"numeric"});const o={};f.formatToParts(new Date(y,m-1,dd)).forEach(x=>o[x.type]=x.value);return o;}catch(e){return {};}}
 function dayInfo(d){
   const t=today();
-  const info={rev:state.log[d]||0,revH:state.rH[d]||0,hif:HUF()?0:(state.hlog[d]||0),adh:state.adhLog[d]||[],kh:(state.kh&&state.kh.log[d])||0,cust:(state.hdone[d]||[]).length};
+  const info={rev:state.log[d]||0,revH:state.rH[d]||0,hif:HUF()?0:(state.hlog[d]||0),adh:state.adhLog[d]||[],kh:(state.kh&&state.kh.log[d])||0,cust:(state.hdone[d]||[]).length,tk:(state.tkl&&state.tkl[d])||0};
   if(d>=t){ info.due=Object.values(state.items).filter(it=>!isRecent(it)&&(d===t?it.due<=t:it.due===d)).length; }
-  info.any=info.rev||info.hif||info.adh.length||info.kh||info.cust;
+  info.any=info.tk||info.rev||info.hif||info.adh.length||info.kh||info.cust;
   return info;
 }
 function calendarCard(){
@@ -22,7 +22,7 @@ function calendarCard(){
   for(let dd=1;dd<=nDays;dd++){
     const d=Y+"-"+z(M)+"-"+z(dd); const inf=dayInfo(d); const hp=hijriParts(d);
     const goal=revOk(d);
-    const dots=[inf.rev?'<i class="c-rev"></i>':"",inf.hif?'<i class="c-hif"></i>':"",inf.adh.length?'<i class="c-adh"></i>':"",inf.kh?'<i class="c-kh"></i>':""].join("");
+    const dots=[inf.rev?'<i class="c-rev"></i>':"",inf.hif?'<i class="c-hif"></i>':"",inf.adh.length?'<i class="c-adh"></i>':"",inf.kh?'<i class="c-kh"></i>':"",inf.tk?'<i class="c-tk"></i>':""].join("");
     cells+=`<button class="cday${d===t?" today":""}${d>t?" future":""}${goal?" goal":""}${calSel===d?" sel":""}" data-cal="${d}" aria-label="${dd}">
       <span class="g">${dd}</span><span class="h">${hp.day||""}</span>
       ${d<=t?`<span class="dots">${dots}</span>`:(inf.due?`<span class="due">${inf.due}</span>`:"")}</button>`;
@@ -37,6 +37,7 @@ function calendarCard(){
     else{
       if(inf.rev) rows.push(`المراجعة: ${segTxt(inf.rev)}${inf.revH?" ("+aboutH(inf.revH)+")":""}${inf.revH>=state.goalH*0.9?" ✓ بلغت الهدف":""}`);
       if(inf.hif) rows.push(`الحفظ الجديد: ${ayatTxt(inf.hif)}`);
+      if(inf.tk){const dn=(state.tkDone||[]).filter(x=>x.d===calSel).map(x=>x.l);rows.push(`التكرار: ${inf.tk} مرة`+(dn.length?" · أتممت: "+dn.join("، "):""));}
       if(inf.adh.length) rows.push("الأذكار: "+inf.adh.map(k=>(ADHKAR.find(x=>x.k===k)||{}).n).filter(Boolean).join("، "));
       if(inf.kh) rows.push(`ورد الختمة: ${pagesTxt(inf.kh)}`);
       {const l=state.tsb.log[calSel];if(l){const parts=state.tsb.items.filter(i=>l[i.id]).map(i=>i.t.replace(/[\u064B-\u0652]/g,"")+" "+l[i.id]);if(parts.length)rows.push("المسبحة: "+parts.join("، "));}}
@@ -53,7 +54,7 @@ function calendarCard(){
       <div style="text-align:center"><div class="cal-g">${gName}</div><div class="meta">${hName}</div></div>
       <button class="icon-nav" data-calnav="1" aria-label="الشهر التالي">‹</button></div>
     <div class="cal-grid">${["إثنين","ثلاثاء","أربعاء","خميس","جمعة","سبت","أحد"].map(w=>`<div class="cwd">${w}</div>`).join("")}${cells}</div>
-    <div class="cal-legend"><span><i class="c-rev"></i>مراجعة</span>${HUF()?"":`<span><i class="c-hif"></i>حفظ</span>`}<span><i class="c-adh"></i>أذكار</span><span><i class="c-kh"></i>ختمة</span><span><b class="lg-goal"></b>بلغت هدف المراجعة</span><span><b class="due" style="position:static">3</b>مراجعات قادمة</span></div>
+    <div class="cal-legend"><span><i class="c-rev"></i>مراجعة</span>${HUF()?"":`<span><i class="c-hif"></i>حفظ</span>`}<span><i class="c-adh"></i>أذكار</span><span><i class="c-kh"></i>ختمة</span>${HUF()?`<span><i class="c-tk"></i>تكرار</span>`:""}<span><b class="lg-goal"></b>بلغت هدف المراجعة</span><span><b class="due" style="position:static">3</b>مراجعات قادمة</span></div>
     ${detail}
     ${calYM.join("-")!==t.slice(0,7).split("-").map(Number).join("-")?`<div class="row-btns" style="margin-top:8px"><button class="linkbtn" data-calnav="0">العودة إلى هذا الشهر</button></div>`:""}
   </div>`;

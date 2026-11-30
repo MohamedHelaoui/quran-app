@@ -10,7 +10,7 @@ function loadLines(){
 }
 function lnFont(){return isH()?"Hafs":"Qaloon";}
 function on15(){
-  if(!m15) return false;
+  if(!m15||mTk) return false;
   const LD=isH()?(QH&&QH.l):LNQ; if(!LD){if(!isH())loadLines();return false;}
   // widths are measured with the mushaf font, so wait for it once
   if(document.fonts&&!document.fonts.check("20px "+lnFont())){

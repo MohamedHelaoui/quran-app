@@ -11,7 +11,7 @@ function loadQ(){
 }
 // ---- Optional Hafs mushaf (huffaz mode only): for reading and review; mistakes, links and «مراجعتي» stay on the Qalun text ----
 let RIW=(()=>{try{return localStorage.getItem("quran-riw")==="h"?"h":"q";}catch(e){return "q";}})(), QH=null, QHI=null, qhLoading=null;
-function wantH(){return RIW==="h"&&HUF();}
+function wantH(){return RIW==="h"&&HUF()&&!mTk;}
 function isH(){return wantH()&&!!QH;}
 function loadQH(){
   if(QH) return Promise.resolve(QH);
@@ -57,12 +57,12 @@ function qhBoxHTML(L){
     <div class="qh-k"><b>${esc(e[5])}</b> · ${esc(QH_KIND[e[5]]||"")}</div></div>`).join("")}
     <p class="help" style="margin:4px 0 0">مقارنة آلية بين نصَّي مجمع الملك فهد للروايتين.</p></div>`;
 }
-function setView(v){const changed=view!==v;view=v;document.body.classList.toggle("m-read",v==="mushaf"&&mRead);if(v!=="mushaf")document.body.classList.remove("m-spread");document.querySelectorAll(".tabbar button").forEach(x=>x.classList.toggle("on",x.dataset.v===v));document.querySelectorAll(".icon-btn[data-go=settings]").forEach(x=>x.classList.toggle("on",v==="settings"));render();if(changed)window.scrollTo(0,0);}
+function setView(v){const changed=view!==v;if(v!=="mushaf"){mTk=null;mTkBack=null;}view=v;document.body.classList.toggle("m-read",v==="mushaf"&&mRead&&!mTk);if(v!=="mushaf")document.body.classList.remove("m-spread");document.querySelectorAll(".tabbar button").forEach(x=>x.classList.toggle("on",x.dataset.v===v));document.querySelectorAll(".icon-btn[data-go=settings]").forEach(x=>x.classList.toggle("on",v==="settings"));render();if(changed)window.scrollTo(0,0);}
 function openMushaf(sn,from,to){
   afterQ().then(()=>{mPage=pageOfQ(sn,from);mHi=isH()?{s:sn,from:q2h(sn,from),to:q2h(sn,to)}:{s:sn,from,to};clearRev();mScroll=true;setView("mushaf");window.scrollTo(0,0);})
   .catch(()=>toast("تعذّر تحميل المصحف"));
 }
-function goLoc(loc){afterQ().then(()=>{mPage=pageOfQ(loc.s,loc.a);mHi=null;mSel=isH()?{s:loc.s,a:q2h(loc.s,loc.a),w:null}:loc;noteEdit=false;clearRev();mScroll=true;setView("mushaf");}).catch(()=>toast("تعذّر تحميل المصحف"));}
+function goLoc(loc){tkPause();afterQ().then(()=>{mPage=pageOfQ(loc.s,loc.a);mHi=null;mSel=isH()?{s:loc.s,a:q2h(loc.s,loc.a),w:null}:loc;noteEdit=false;clearRev();mScroll=true;setView("mushaf");}).catch(()=>toast("تعذّر تحميل المصحف"));}
 function goPage(pg){pg=Math.min(604,Math.max(1,Math.round(Number(pg)||1)));if(pg!==mPage){mPage=pg;clearRev();mSel=null;selAnchor=null;}renderMushaf();}
 function clearRev(){revealed.clear();revSeg.clear();}
 // Review-only mode + hide view: an ayah is revealed one phrase at a time, each phrase ending at a waqf sign (U+06D6) or at the end of the ayah
@@ -120,7 +120,7 @@ document.addEventListener("contextmenu",e=>{if(e.target.closest&&e.target.closes
 // swipe on the page to turn it, like a printed mushaf: drag to the right = next page, to the left = previous
 let swX=null,swY=0,swT=0;
 document.addEventListener("touchstart",e=>{
-  if(view!=="mushaf"||e.touches.length!==1||!e.target.closest||!e.target.closest(".mushaf")){swX=null;return;}
+  if(view!=="mushaf"||mTk||e.touches.length!==1||!e.target.closest||!e.target.closest(".mushaf")){swX=null;return;}
   swX=e.touches[0].clientX; swY=e.touches[0].clientY; swT=Date.now();
 },{passive:true});
 document.addEventListener("touchend",e=>{
@@ -160,9 +160,9 @@ let mFit=(()=>{try{return localStorage.getItem("quran-fit")!=="0";}catch(e){retu
 let mRead=(()=>{try{return localStorage.getItem("quran-read")==="1";}catch(e){return false;}})();
 // a phone on its side is too short for a whole page: there the page keeps its normal size and scrolls
 function lowLand(){return window.innerWidth>window.innerHeight&&window.innerHeight<560;}
-function fitOn(){return (mFit||mRead)&&!lowLand();}
+function fitOn(){return (mFit||mRead)&&!lowLand()&&!mTk;}
 // two pages side by side, like an open mushaf, on a wide screen (tablet or computer held sideways); a phone on its side keeps one page
-function isSpread(){return window.innerWidth>window.innerHeight&&window.innerWidth>=900&&window.innerHeight>=560;}
+function isSpread(){return !mTk&&window.innerWidth>window.innerHeight&&window.innerWidth>=900&&window.innerHeight>=560;}
 function spreadPages(){if(!isSpread())return [mPage];const r=mPage%2?mPage:mPage-1;return r+1<=604?[r,r+1]:[r];}
 function pgStep(){return isSpread()?2:1;}
 function fitKey(){return [RIW,(typeof m15!=="undefined"&&m15)?15:0,mRead?1:0,spreadPages().join("-"),window.innerWidth,window.innerHeight,thOn?1:0,document.fonts&&document.fonts.status].join("|");}
@@ -202,7 +202,7 @@ window.addEventListener("resize",()=>{if(view!=="mushaf")return;if(isSpread()!==
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(view==="mushaf"&&fitOn())fitMushaf();});
 function renderMushaf(){
   const el=document.getElementById("v-mushaf"); const keepY=window.scrollY;
-  document.body.classList.toggle("m-read",mRead&&view==="mushaf");
+  document.body.classList.toggle("m-read",mRead&&view==="mushaf"&&!mTk);
   if(!Q){
     el.innerHTML=`<div class="card empty"><p class="meta">جارٍ تحميل المصحف…</p></div>`;
     loadQ().then(()=>{if(view==="mushaf")renderMushaf();}).catch(()=>{el.innerHTML=`<div class="card empty"><p class="meta">تعذّر تحميل المصحف. أعد المحاولة لاحقًا.</p><div class="row-btns"><button class="btn" id="mRetry">إعادة المحاولة</button></div></div>`;document.getElementById("mRetry").onclick=renderMushaf;});
@@ -216,7 +216,8 @@ function renderMushaf(){
   const H=isH(); const qa=(sn,a)=>H?h2q(sn,a):a;
   const SP=spreadPages(), spread=SP.length>1; lastSpread=isSpread();
   document.body.classList.toggle("m-spread",lastSpread);
-  const list=SP.flatMap(pg=>MPI()[pg]); const first=MPI()[SP[0]][0];
+  const list=mTk?tkList():SP.flatMap(pg=>MPI()[pg]); const first=mTk?list[0]:MPI()[SP[0]][0];
+  if(mTk&&!list.length){tkExit();return;}
   const thOnNow=!!(THM&&thOn);
   const AC=new Map(); const ayaC=(sn,a)=>{const k=sn+":"+a;if(!AC.has(k))AC.set(k,ayaHTML(sn,a));return AC.get(k);};
   const ayaCls=(sn,a,A)=>{const inHi=mHi&&mHi.s===sn&&a>=mHi.from&&a<=mHi.to; const wa=H?0:((state.mistakes[sn+":"+a]||{}).wa||0); const msA=H?false:mshOnAya(sn,a).aya;
@@ -246,13 +247,13 @@ function renderMushaf(){
   const cls=`mushaf${segMode()?" seg-mode":""}${H?" hafs":""}${fitOn()?" fit":""}${L15on?" m15":""}`;
   const fsSt=fitOn()&&fitCache.has(fitKey())?` style="--mfs:${fitCache.get(fitKey())}px"`:"";
   const foot=`<div class="m-foot"><button class="btn ghost" id="mPrev" ${SP[0]<=1?"disabled":""}>→ السابقة</button><span>${SP.join(" – ")}</span><button class="btn ghost" id="mNext" ${SP[SP.length-1]>=604?"disabled":""}>التالية ←</button></div>`;
-  const pagesHTML=spread
+  const pagesHTML=mTk?`<div class="${cls} m-box tk-box">${list[0]&&list[0][1]>1?`<div class="s-head">سورة ${SURAHS[list[0][0]-1][0]}</div>`:""}${pageBody(list,0)}</div>`:spread
     ?`<div class="m-box m-spreadbox"${fsSt}><div class="spread">${SP.map(pg=>`<div class="${cls}">${pageBody(MPI()[pg],pg)}<div class="m-pn">${pg}</div></div>`).join("")}</div>${foot}</div>`
     :`<div class="${cls} m-box"${fsSt}>${pageBody(list,SP[0])}
       ${foot}
     </div>`;
   const opts=SURAHS.map((x,i)=>`<option value="${i+1}" ${first&&first[0]===i+1?"selected":""}>${i+1}. ${x[0]}</option>`).join("");
-  el.innerHTML=`<div class="m-bar">
+  el.innerHTML=(mTk?tkTopHTML():`<div class="m-bar">
       <select id="mSura" aria-label="السورة">${opts}</select>
       <label class="meta">صفحة <input type="number" id="mPg" min="1" max="604" value="${mPage}"></label>
       <button class="icon-nav ${mSearch.open?"on":""}" id="mSrchBtn" aria-label="بحث" title="بحث في المصحف" style="font-size:16px">🔍</button>
@@ -267,14 +268,14 @@ function renderMushaf(){
       <div class="seg-ctl" role="group" aria-label="طريقة العرض">${["عرض","أول كلمة","إخفاء"].map((x,i)=>`<button data-mmode="${i}" class="${mMode===i?"on":""}">${x}</button>`).join("")}</div>
 
     </div>
-    ${HUF()&&!linkFrom&&!H?rvMushafHTML():""}
+    ${HUF()&&!linkFrom&&!H?tkBackHTML()+rvMushafHTML():""}
     <p class="help" style="margin-top:-4px">${H?"مصحف حفص للقراءة والمراجعة فقط. الأخطاء والمتشابهات و«مراجعتي» تبقى في مصحف قالون."+(segMode()?" اضغط على الآية لتظهر جملة جملة (عند كل وقف).":mMode===1?" اضغط على الآية لتظهر كاملة.":""):linkFrom?"":segMode()?"اضغط على الآية لتظهر جملة جملة (عند كل وقف)، واضغط على جملة ظاهرة لإخفائها. اضغط مطوّلًا على كلمة لتحديدها: تسجيل خطأ أو متشابهات.":mMode===0?"اضغط على كلمة لتحديدها، أو على رقم الآية لتحديد الآية كاملة: ثم سجّل خطأً أو اربطها بموضع مشابه.":"اقرأ من حفظك، والضغط على الآية يُظهرها كاملة."+" بعد ظهورها كاملة، اضغط على كلمة أو على رقم الآية لتسجيل خطأ."}</p>
     ${linkFrom?`<div class="link-banner"><div style="min-width:0"><b>اختر الموضع المشابه</b><div class="meta" style="color:inherit;opacity:.85">${linkTo?"المختار: "+esc(locLabel(linkTo))+(linkTo.w!==null?" · اضغط كلمة أخرى في الآية لتوسيع العبارة":""):"من "+esc(locLabel(linkFrom))+" · اذهب إلى أي صفحة واضغط على الكلمة، أو على رقم الآية"}</div></div>
       <div style="display:flex;gap:6px;flex:none">${linkTo?`<button class="btn" id="linkOk" style="background:var(--gold-leaf);color:#0d1230">ربط</button>`:""}<button class="btn ghost" id="linkCancel">إلغاء</button></div></div>`:""}
     ${searchPanelHTML()}
     ${thLeg}
     ${mRead?`<button class="m-readx" id="mReadX" aria-label="خروج من ملء الشاشة">✕</button>`:""}
-    ${mRead&&segMode()?`<div class="m-step"><button id="mStepUp" aria-label="إخفاء آخر جملة">▲</button><button id="mStepDn" aria-label="إظهار الجملة التالية">▼</button></div>`:""}
+    ${mRead&&segMode()?`<div class="m-step"><button id="mStepUp" aria-label="إخفاء آخر جملة">▲</button><button id="mStepDn" aria-label="إظهار الجملة التالية">▼</button></div>`:""}`)+`
     ${pagesHTML}
     ${mHi?`<p class="help" style="text-align:center">المقطع المظلّل: سورة ${SURAHS[mHi.s-1][0]}، الآيات ${mHi.from}–${mHi.to} <button class="linkbtn" id="mClearHi">إزالة التظليل</button></p>`:""}
     ${mSel&&!linkFrom&&H?(()=>{const L=mSel;const Lq={s:L.s,a:h2q(L.s,L.a),w:null};
@@ -298,6 +299,7 @@ function renderMushaf(){
           ${noteEdit?`<textarea id="gNote" rows="2" placeholder="كيف تفرّق بينها؟">${esc(g.note)}</textarea><div class="bar-acts"><button class="btn sm" id="gNoteSave">حفظ الملاحظة</button><button class="linkbtn sm" id="gNoteCancel">إلغاء</button></div>`
             :`${g.note?`<div class="note" style="margin-top:4px">📝 ${esc(g.note)}</div>`:""}<div class="bar-acts"><button class="linkbtn sm" id="gNoteBtn">${g.note?"تعديل الملاحظة":"＋ ملاحظة للتفريق"}</button><button class="linkbtn sm" id="mshDel" style="color:var(--red)">إزالة من المتشابهات</button></div>`}</div>`:""}</div>`;})():""}
     <p class="src" id="mSrc">${H?"رواية حفص عن عاصم · النص والخط من مجمع الملك فهد لطباعة المصحف الشريف (الإصدار 18)":"رواية قالون عن نافع · النص والخط من مجمع الملك فهد لطباعة المصحف الشريف"}</p>`;
+  if(mTk) tkBind(); else {
   const qb=document.getElementById("mQhBtn"); if(qb) qb.onclick=()=>{qhShow=!qhShow;try{localStorage.setItem("quran-qh",qhShow?"1":"0");}catch(e){}renderMushaf();toast(qhShow?"تظهر علامة على الكلمات التي تختلف فيها رواية حفص":"أُخفيت علامات الخلاف مع حفص");};
   const rb=document.getElementById("mRiwBtn"); if(rb) rb.onclick=()=>setRiw(H?"q":"h");
   document.getElementById("mSura").onchange=e=>{const sn=Number(e.target.value);mPage=MD().p[sn-1][0];clearRev();mSel=null;renderMushaf();};
@@ -314,9 +316,10 @@ function renderMushaf(){
   const thb=document.getElementById("mThBtn"); if(thb) thb.onclick=()=>{thOn=!thOn;try{localStorage.setItem("quran-th-on",thOn?"1":"0");}catch(e){}renderMushaf();};
   document.getElementById("mPrev").onclick=()=>{goPage(spreadPages()[0]-pgStep());mushafTop();};
   document.getElementById("mNext").onclick=()=>{goPage(spreadPages()[0]+pgStep());mushafTop();};
+  }
   const ch=document.getElementById("mClearHi"); if(ch) ch.onclick=()=>{mHi=null;renderMushaf();};
-  const lc=document.getElementById("linkCancel"); if(lc) lc.onclick=()=>{mSel=linkFrom;linkFrom=null;linkTo=null;renderMushaf();};
-  const lo=document.getElementById("linkOk"); if(lo) lo.onclick=()=>{const T=cleanLoc(linkTo);if(sameLoc(cleanLoc(linkFrom),T)){toast("اختر موضعًا آخر");return;}linkLocs(cleanLoc(linkFrom),T);toast("رُبط "+locLabel(linkFrom)+" بـ "+locLabel(T));linkFrom=null;linkTo=null;mSel=T;selAnchor=null;noteEdit=!(groupOf(T)||{}).note;renderMushaf();};
+  const lc=document.getElementById("linkCancel"); if(lc) lc.onclick=()=>{mSel=linkFrom;linkFrom=null;linkTo=null;if(mTkBack){tkResume();mScroll=true;}renderMushaf();};
+  const lo=document.getElementById("linkOk"); if(lo) lo.onclick=()=>{const T=cleanLoc(linkTo);if(sameLoc(cleanLoc(linkFrom),T)){toast("اختر موضعًا آخر");return;}linkLocs(cleanLoc(linkFrom),T);toast("رُبط "+locLabel(linkFrom)+" بـ "+locLabel(T));linkFrom=null;linkTo=null;mSel=T;selAnchor=null;noteEdit=!(groupOf(T)||{}).note;if(mTkBack)tkResume();renderMushaf();};
   if(mSel&&!linkFrom&&H){
     document.getElementById("tfBtn").onclick=()=>{tfOpen=!tfOpen;renderMushaf();};
     document.querySelectorAll("[data-tftab]").forEach(b=>b.onclick=()=>{tfTab=b.dataset.tftab;renderMushaf();});
@@ -333,7 +336,7 @@ function renderMushaf(){
     document.getElementById("selAdd").onclick=()=>{addMistakeLoc(S);if(!groupOf({s:S.s,a:S.a,w:null})){const k=simAll(S.s,S.a).length;if(k){mtOpen=true;tfOpen=false;toast("سُجّل الخطأ · هذه الآية تشبه "+(k===1?"آية أخرى":k+" آيات")+"، اختر ما تربطه بها أدناه");renderMushaf();const sg=document.querySelector(".aya-bar .sug");if(sg)sg.scrollIntoView({block:"nearest"});return;}}toast(S.w===null?"سُجّل الخطأ في الآية "+S.a:(S.we!==undefined&&S.we!==null?"سُجّل الخطأ في العبارة":"سُجّل الخطأ في الكلمة"));renderMushaf();};
     const dd=document.getElementById("selDec"); if(dd) dd.onclick=()=>{decMistakeLoc(S);renderMushaf();};
     const cl=document.getElementById("selClr"); if(cl) cl.onclick=()=>{clearMistakeLoc(S);toast("أُزيلت العلامة");renderMushaf();};
-    document.getElementById("mshAdd").onclick=()=>{linkFrom=cleanLoc(S);linkTo=null;mSel=null;selAnchor=null;noteEdit=false;if(mMode){mMode=0;clearRev();}renderMushaf();};
+    document.getElementById("mshAdd").onclick=()=>{if(mTk){tkPause();mPage=pageOfQ(S.s,S.a);}linkFrom=cleanLoc(S);linkTo=null;mSel=null;selAnchor=null;noteEdit=false;if(mMode){mMode=0;clearRev();}renderMushaf();};
     const nb=document.getElementById("gNoteBtn"); if(nb) nb.onclick=()=>{noteEdit=true;renderMushaf();const t=document.getElementById("gNote");if(t)t.focus();};
     const ns=document.getElementById("gNoteSave"); if(ns) ns.onclick=()=>{const g=groupOf(S);if(g){g.note=document.getElementById("gNote").value.trim().slice(0,500);save();}noteEdit=false;renderMushaf();};
     const ob=document.getElementById("occBtn"); if(ob) ob.onclick=()=>{const O=occFor(S);O.open=!O.open;renderMushaf();};
@@ -349,7 +352,7 @@ function renderMushaf(){
   if(mScroll){mScroll=false;const h=el.querySelector(".wsel")||el.querySelector(".aya.sel")||el.querySelector(".aya.hi");if(h)h.scrollIntoView({block:"center"});}
 }
 document.addEventListener("keydown",e=>{
-  if(view!=="mushaf"||!Q||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+  if(view!=="mushaf"||mTk||!Q||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
   if(mRead&&segMode()&&(e.key==="ArrowDown"||e.key==="ArrowUp")){e.preventDefault();stepPhrase(e.key==="ArrowDown"?1:-1);return;}
   if(e.key==="ArrowLeft"){if(spreadPages().slice(-1)[0]<604)goPage(spreadPages()[0]+pgStep());} else if(e.key==="ArrowRight"){if(spreadPages()[0]>1)goPage(spreadPages()[0]-pgStep());}
 });
