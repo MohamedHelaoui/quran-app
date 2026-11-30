@@ -4,7 +4,7 @@ let mtOpen=false, tfOpen=false, tfTab="j", TF=new Map();
 function tfLoad(s){
   if(TF.has(s)) return;
   TF.set(s,"loading");
-  fetch("tf/"+s+".json").then(r=>{if(!r.ok)throw new Error("http");return r.json();}).then(d=>{TF.set(s,d);}).catch(()=>{TF.set(s,null);}).then(()=>{if(view==="mushaf"&&tfOpen&&mSel&&mSel.s===s)renderMushaf();else if(view==="khatma")renderKhatma();});
+  fetch("tf/"+s+".json").then(r=>{if(!r.ok)throw new Error("http");return r.json();}).then(d=>{TF.set(s,d);}).catch(()=>{TF.set(s,null);}).then(()=>{if(view==="mushaf"&&((tfOpen&&mSel&&mSel.s===s)||(mTk&&tkTfOpen)))renderMushaf();else if(view==="khatma")renderKhatma();});
 }
 function tfFmt(t){return String(t).split(/\n{2,}/).map(x=>"<p>"+esc(x).replace(/\n/g," ").replace(/(﴿[^﴾]*﴾)/g,"<b>$1</b>")+"</p>").join("");}
 function tfBoxHTML(L){

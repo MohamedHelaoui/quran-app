@@ -4,6 +4,7 @@
 // and mistakes and mutashabihat recorded there go to the same lists as in the mushaf.
 // Start of each quarter hizb, in Qalun numbering (from the standard 240 quarters, aligned to the ۞ signs of the Qalun mushaf)
 const RUB=[[1,1],[2,25],[2,43],[2,59],[2,75],[2,91],[2,105],[2,123],[2,141],[2,157],[2,176],[2,188],[2,201],[2,217],[2,231],[2,241],[2,251],[2,262],[2,271],[2,282],[3,15],[3,33],[3,51],[3,74],[3,91],[3,113],[3,133],[3,153],[3,171],[3,186],[4,1],[4,11],[4,24],[4,36],[4,57],[4,73],[4,86],[4,99],[4,113],[4,134],[4,147],[4,165],[5,1],[5,13],[5,29],[5,43],[5,51],[5,69],[5,84],[5,99],[5,113],[6,14],[6,37],[6,60],[6,75],[6,96],[6,112],[6,128],[6,141],[6,152],[7,1],[7,30],[7,46],[7,64],[7,87],[7,116],[7,142],[7,156],[7,171],[7,188],[8,1],[8,22],[8,41],[8,61],[9,1],[9,19],[9,34],[9,46],[9,61],[9,76],[9,94],[9,112],[9,124],[10,11],[10,26],[10,53],[10,71],[10,93],[11,6],[11,24],[11,41],[11,61],[11,83],[11,105],[12,10],[12,33],[12,53],[12,77],[12,101],[13,5],[13,21],[13,36],[14,13],[14,30],[15,1],[15,49],[16,1],[16,30],[16,51],[16,75],[16,90],[16,111],[17,1],[17,23],[17,50],[17,70],[17,99],[18,17],[18,30],[18,49],[18,74],[18,98],[19,21],[19,59],[20,1],[20,54],[20,81],[20,108],[21,1],[21,30],[21,51],[21,82],[22,1],[22,19],[22,36],[22,58],[23,1],[23,39],[23,76],[24,1],[24,21],[24,35],[24,51],[25,1],[25,21],[25,53],[26,1],[26,50],[26,111],[26,181],[27,1],[27,27],[27,58],[27,84],[28,11],[28,29],[28,51],[28,76],[29,1],[29,25],[29,46],[30,1],[30,29],[30,53],[31,21],[32,11],[33,1],[33,18],[33,31],[33,49],[33,60],[34,10],[34,24],[34,46],[35,15],[35,41],[36,27],[36,59],[37,22],[37,83],[37,145],[38,20],[38,51],[39,9],[39,31],[39,51],[40,1],[40,21],[40,41],[40,66],[41,8],[41,24],[41,46],[42,11],[42,25],[42,48],[43,23],[43,57],[44,16],[45,13],[46,1],[46,20],[47,11],[47,34],[48,18],[49,1],[49,14],[50,27],[51,31],[52,22],[53,26],[54,10],[55,1],[56,1],[56,78],[57,15],[58,1],[58,14],[59,11],[60,7],[62,1],[63,4],[65,1],[66,1],[67,1],[68,1],[69,1],[70,19],[72,1],[73,18],[75,1],[76,19],[78,1],[80,1],[82,1],[84,1],[87,1],[90,1],[94,1],[100,9]];
+let tkTfOpen=(()=>{try{return localStorage.getItem("quran-tktf")==="1";}catch(e){return false;}})(), tkTfTab="j";
 let mTk=null, mTkBack=null, tkAddTy="q", tkEditKey=null, tkDoneOpen=false;
 function tkKey(x){return "t"+x.s+":"+x.a+"-"+x.s2+":"+x.a2;}
 function tkItem(){return mTk?state.rv.find(x=>x.k==="t"&&tkKey(x)===mTk)||null:null;}
@@ -121,3 +122,36 @@ document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest
 });
 // tabs leave the repetition screen
 document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest(".tabbar button")){mTk=null;mTkBack=null;}},true);
+
+// tafsir of the passage, by topic as in «ورد التفسير»: meanings of words, i'rab, al-Jalalayn
+function tkSecs(x){loadThemes();const all=(typeof twSecs==="function"&&twSecs())||null;const out=[];
+  for(let sn=x.s;sn<=x.s2;sn++){const f=sn===x.s?x.a:1,t=sn===x.s2?x.a2:lastAya(sn);
+    const L=all?all.filter(c=>c.s===sn&&c.to>=f&&c.from<=t):[];
+    if(!L.length){out.push({s:sn,from:f,to:t,t:""});continue;}
+    L.forEach(c=>out.push({s:sn,from:Math.max(f,c.from),to:Math.min(t,c.to),t:c.t||""}));}
+  return out;}
+function tkSecHTML(sec){
+  const d=TF.get(sec.s); tfLoad(sec.s);
+  if(d==="loading"||d===undefined) return `<p class="help">جارٍ تحميل التفسير…</p>`;
+  if(d===null) return `<p class="help">تعذّر تحميل التفسير، ويحتاج اتصالًا بالإنترنت في المرة الأولى.</p>`;
+  let h="";
+  for(let a=sec.from;a<=sec.to;a++){
+    const r=d[String(a)]||{}; let txt=r[tkTfTab], note="";
+    if(!txt&&tkTfTab==="j"&&r.jp){if(r.jp>=sec.from&&r.jp<a)txt="";else if(d[String(r.jp)]&&d[String(r.jp)].j){txt=d[String(r.jp)].j;note=`<p class="tf-note">مع تفسير الآية ${r.jp}.</p>`;}}
+    if(!txt&&tkTfTab==="m") continue;
+    h+=`<div class="tw-aya">${mMode===0?`<div class="tw-q">${esc(Q.t[sec.s-1][a-1])}</div>`:`<div class="tk-an">الآية ${a}</div>`}${txt?note+`<div class="tf-txt tw-t">${tfFmt(txt)}</div>`:""}</div>`;
+  }
+  return h||`<p class="help">لا توجد كلمات غريبة في هذه الآيات.</p>`;
+}
+function tkTafsirHTML(){const x=tkItem(); if(!x) return "";
+  const head=`<button class="tk-tf-h" id="tkTfTog" aria-expanded="${tkTfOpen}"><span>📖 تفسير المقطع</span><span class="meta">${tkTfOpen?"إخفاء ▴":"إظهار ▾"}</span></button>`;
+  if(!tkTfOpen) return `<div class="card tk-tf">${head}</div>`;
+  const tabs=[["m","معاني المفردات"],["i","الإعراب"],["j","الجلالين"]];
+  const S=tkSecs(x); const multi=new Set(S.map(c=>c.s)).size>1;
+  return `<div class="card tk-tf">${head}
+    <div class="seg-ctl" role="group" aria-label="التفسير" style="display:flex;margin:10px 0 4px">${tabs.map(([k,n])=>`<button data-tktft="${k}" class="${tkTfTab===k?"on":""}" style="flex:1">${n}</button>`).join("")}</div>
+    ${S.map(c=>`<div class="tk-sec"><div class="tk-sec-t">${c.t?`<span dir="auto">${esc(c.t)}</span>`:"آيات"}<i>${multi?esc(SURAHS[c.s-1][0])+" ":""}${c.from===c.to?c.from:c.from+"–"+c.to}</i></div>${tkSecHTML(c)}</div>`).join("")}
+    <p class="src" style="margin-top:8px">المفردات: الميسر في الغريب · الإعراب: الإعراب الميسر · تفسير الجلالين</p></div>`;}
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("#tkTfTog,[data-tktft]");if(!t||!mTk)return;
+  if(t.id==="tkTfTog"){tkTfOpen=!tkTfOpen;try{localStorage.setItem("quran-tktf",tkTfOpen?"1":"0");}catch(_){}renderMushaf();if(tkTfOpen){const c=document.querySelector(".tk-tf");if(c)c.scrollIntoView({block:"start",behavior:"smooth"});}}
+  else{tkTfTab=t.dataset.tktft;renderMushaf();}});

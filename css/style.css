@@ -567,3 +567,11 @@ input[type=search],input[type=number]{min-height:42px;border-radius:12px}
 .tk-done{flex:1;text-align:center;padding:4px}.tk-done b{color:var(--green);display:block;margin-bottom:8px}.tk-acts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 :root[data-theme="dark"] .tk-inc{background:var(--gold-leaf);color:#0d1230}
 .tk-return{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--gold-soft);border-radius:12px;padding:8px 12px;margin-bottom:10px}
+.tk-box{margin-bottom:12px}
+.tk-tf{margin-bottom:150px}
+.tk-tf-h{width:100%;display:flex;justify-content:space-between;align-items:center;background:none;border:0;font:inherit;font-weight:600;color:var(--ink);padding:0;cursor:pointer}
+.tk-sec{margin-top:12px}
+.tk-sec-t{display:flex;justify-content:space-between;gap:8px;align-items:baseline;font-family:var(--kufi);font-weight:600;color:var(--indigo-2);background:var(--indigo-soft);border-radius:10px;padding:5px 10px}
+.tk-sec-t i{font-style:normal;font-family:"Readex Pro",sans-serif;font-weight:400;font-size:12.5px;color:var(--muted);white-space:nowrap}
+:root[data-theme="dark"] .tk-sec-t{color:#c9d0fb}
+.tk-an{font-size:13px;color:var(--gold);font-weight:600}
