@@ -55,8 +55,8 @@ function groupDue(g){return (g.due||"")<=today();}
 function dueGroups(){return state.mutash.filter(groupDue);}
 let mq=null; // {ids, i, k, shown}
 function startMQ(all){let gs=all?state.mutash:dueGroups(); if(HUF()) gs=mtSorted(gs.slice().sort((x,y)=>state.mutash.indexOf(x)-state.mutash.indexOf(y)));
-  const dh=dhDueIds(); if(!gs.length&&!dh.length){toast("لا متشابهات مستحقة للمراجعة الآن");return;}
-  loadQ().then(()=>{mq={ids:gs.map(g=>g.id).concat(dh.map(id=>"d:"+id)),i:0,k:0,shown:false};setView("mquiz");}).catch(()=>toast("تعذّر تحميل المصحف"));}
+  const dh=dhDueIds(),qd=qsDueIds(); if(!gs.length&&!dh.length&&!qd.length){toast("لا متشابهات مستحقة للمراجعة الآن");return;}
+  loadQ().then(()=>{mq={ids:gs.map(g=>g.id).concat(dh.map(id=>"d:"+id)).concat(qd.map(id=>"q:"+id)),i:0,k:0,shown:false};setView("mquiz");}).catch(()=>toast("تعذّر تحميل المصحف"));}
 // what helps to place an ayah among its look-alikes: the end of the ayah before it, and the words it shares with them
 // (the words that differ are left blank; that is what is asked)
 let mqOpt=(()=>{try{return Object.assign({prev:true,common:true},JSON.parse(localStorage.getItem("quran-mqopt")||"{}"));}catch(e){return {prev:true,common:true};}})();
@@ -77,6 +77,7 @@ function renderMQ(){
   const el=document.getElementById("v-mquiz");
   if(!mq||!Q){el.innerHTML=`<button class="linkbtn" data-go="today">→ اليوم</button><div class="card empty"><p class="meta">لا يوجد اختبار جارٍ.</p></div>`;return;}
   if(String(mq.ids[mq.i]||"").startsWith("d:")) return renderDQ(el,mq.ids[mq.i].slice(2));
+  if(String(mq.ids[mq.i]||"").startsWith("q:")) return renderQQ(el,mq.ids[mq.i].slice(2));
   const g=state.mutash.find(x=>x.id===mq.ids[mq.i]);
   if(!g){ el.innerHTML=`<button class="linkbtn" data-go="list">→ ${HUF()?"المتشابهات":"حفظي"}</button><h2 class="page-t">مراجعة المتشابهات</h2><div class="card empty"><div class="name">أتممت ✓</div><p class="meta">راجعت ${mq.ids.length===1?"مجموعة واحدة":mq.ids.length+" مجموعات"}.</p><div class="row-btns"><button class="btn" data-go="today">العودة إلى اليوم</button></div></div>`; return; }
   const it=g.items[mq.k]; const last=mq.k===g.items.length-1; const others=g.items.filter(o=>o!==it);

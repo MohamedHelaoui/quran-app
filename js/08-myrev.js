@@ -88,7 +88,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target&&e.target.i
 function todaySummaryHTML(){
   const t=today(); const tasks=[]; const L=state.rv.filter(x=>x.k!=="t");
   if(tgOn("rv")&&L.length){const dn=L.filter(x=>x.d===t).length;tasks.push({n:"مراجعتي",ok:dn>0,v:dn+" / "+L.length,act:'data-go="today"'});}
-  if(tgOn("msh")){const dg=dueGroups().length+(Q?dhDueIds().length:0); if(dg) tasks.push({n:"مراجعة المتشابهات",ok:false,v:dg===1?"مجموعة واحدة":dg+" مجموعات",act:'data-mqstart="due"'}); else if(state.mlog&&state.mlog[t]) tasks.push({n:"مراجعة المتشابهات",ok:true,v:"تمّت",act:'data-mqstart="all"'});}
+  if(tgOn("msh")){const dg=dueGroups().length+(Q?dhDueIds().length+qsDueIds().length:0); if(dg) tasks.push({n:"مراجعة المتشابهات",ok:false,v:dg===1?"مجموعة واحدة":dg+" مجموعات",act:'data-mqstart="due"'}); else if(state.mlog&&state.mlog[t]) tasks.push({n:"مراجعة المتشابهات",ok:true,v:"تمّت",act:'data-mqstart="all"'});}
   {const tkN=state.tkl[t]||0, tkL=state.rv.filter(x=>x.k==="t"&&tkDue(x)).length; if(tgOn("tk")&&(tkL||tkN)) tasks.push({n:"التكرار",ok:tkN>0,v:tkN?tkN+" مرة":tkL===1?"مقطع واحد":tkL+" مقاطع",act:'data-go="today"'});}
   const khS=khStatus(); if(tgOn("kh")&&khS&&!khS.finished) tasks.push({n:"ورد الختمة",ok:khS.k.pos>khS.todayEnd,v:khS.k.pos>khS.todayEnd?"تمّ":"ص "+khS.k.pos+"–"+khS.todayEnd,act:'data-go="khatma"'});
   const qt=qadaToday(); if(tgOn("qada")&&qt&&qadaLeftTotal()+qt.dT>0&&qt.qT) tasks.push({n:"قضاء الفوائت",ok:qt.ok,v:qt.dT+" / "+qt.qT,act:'data-go="qada"'});
