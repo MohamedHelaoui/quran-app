@@ -233,6 +233,7 @@ function tkMutHTML(){const x=tkItem(); if(!x) return "";
     <div class="seg-ctl" role="group" aria-label="المتشابهات" style="display:flex;margin:10px 0 4px">${tabs.map(([k,n])=>`<button data-tkmst="${k}" class="${tkMsTab===k?"on":""}" style="flex:1">${n}</button>`).join("")}</div>
     ${hide?`<p class="help" style="margin:4px 0 0">نصّ الآيات التي في المقطع مخفيّ ما دمت في «${mMode===1?"أول كلمة":"إخفاء"}».</p>`:""}
     ${tkMsNewHTML(x)}
+    ${state.mutash.some(g=>g.items.some(it=>inR.has(it.s+":"+it.a)))?`<button class="btn ghost tk-msnew" id="tkMsPdf">⬇️ صدّر ما ربطتُه في المقطع PDF</button>`:""}
     ${body}</div>`;}
 // link a new mutashabih from here: pick an ayah of the passage, then a suggested place or any surah and ayah
 function tkMsNewHTML(x){

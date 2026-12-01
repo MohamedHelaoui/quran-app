@@ -607,3 +607,26 @@ input[type=search],input[type=number]{min-height:42px;border-radius:12px}
 .mq-k{display:block;font-size:12px;color:var(--muted);margin-bottom:2px}
 .mq-prev{font-size:19px;color:var(--muted)}
 .mq-gap{min-width:44px;letter-spacing:2px;margin:0 2px}
+
+/* ===== تصدير PDF (v66) ===== */
+.mx-card{margin-bottom:12px}.mx-card summary{cursor:pointer}
+#printArea{display:none}
+@media print{
+  @page{size:A4;margin:14mm 14mm 16mm}
+  body.printing>*:not(#printArea){display:none!important}
+  body.printing{background:#fff!important;padding:0!important}
+  body.printing #printArea{display:block;color:#111;direction:rtl;font-family:"Readex Pro",sans-serif}
+  .pr-h{border-bottom:2px solid #c9a24a;padding-bottom:6px;margin-bottom:12px}
+  .pr-h .pr-t{font-weight:600;font-family:var(--kufi);font-size:22pt;margin:0;color:#1f2a6b}
+  .pr-h p{margin:2px 0 0;font-size:9.5pt;color:#555}
+  .pr-g{position:relative;border:1px solid #ddd;border-radius:8px;padding:6px 12px 6px 30px;margin-bottom:10px;break-inside:avoid;page-break-inside:avoid}
+  .pr-n{position:absolute;left:8px;top:8px;font-size:9pt;color:#999}
+  .pr-it{padding:4px 0;border-bottom:1px dashed #e3e3e3}.pr-it:last-of-type{border-bottom:0}
+  .pr-l{font-size:10pt;font-weight:600;color:#1f2a6b}
+  .pr-here{font-weight:400;font-size:8.5pt;color:#8a6d1e;border:1px solid #c9a24a;border-radius:99px;padding:0 6px}
+  .pr-q{font-family:"Qaloon",serif;font-size:17pt;line-height:1.9;text-align:justify}
+  .pr-q .dif{color:#b3261e;font-weight:700}.pr-q .nxt{color:#777;font-size:.8em}
+  .pr-note{font-size:10pt;background:#faf5e6;border-radius:6px;padding:4px 8px;margin:4px 0 2px}
+  .pr-f{margin-top:10px;font-size:8.5pt;color:#777;text-align:center}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
