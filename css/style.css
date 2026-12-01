@@ -658,3 +658,12 @@ input[type=search],input[type=number]{min-height:42px;border-radius:12px}
 .dh-exb{font-weight:400;font-size:12px;color:var(--amber)}
 .dh-hid{margin-top:10px}.dh-hid summary{cursor:pointer}
 .dh-hr{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.dh-adds{display:flex;gap:8px;margin-top:10px}.dh-adds .btn{flex:1}
+.ds-list{max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:12px;margin:6px 0}
+.ds-r{display:flex;gap:8px;align-items:flex-start;padding:6px 10px;border-top:1px solid var(--line);cursor:pointer}.ds-r:first-child{border-top:0}
+.ds-r input{width:20px;height:20px;flex:none;margin-top:8px}
+.ds-a{flex:none;min-width:30px;font-size:13px;color:var(--muted);margin-top:8px;font-variant-numeric:tabular-nums}
+.ds-r .mq{font-family:"Qaloon",serif;font-size:20px;line-height:1.9}
+.ds-r mark,.dh-aya mark{background:color-mix(in srgb,var(--gold-leaf) 28%,transparent);color:inherit;border-radius:4px}
+.dh-ord{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 2px;font-size:14px}
+.dh-oi{background:var(--indigo-soft);border-radius:99px;padding:2px 10px}
