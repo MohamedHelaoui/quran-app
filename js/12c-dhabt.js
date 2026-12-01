@@ -9,7 +9,7 @@ let dhShow=new Set(), dhAllTxt=new Set();
 let DNORM=null, dhCache=new Map(), dhOpen=null, dhNew=false, dhEdit=null, dhMark=null, dhOpenAll=false;
 function dNorm(w){return normAr(String(w).replace(/ے/g,"ي"));}
 function dIdx(){if(DNORM)return DNORM;DNORM=Q.t.map(sur=>sur.map(t=>ayaParts(t).words.map(dNorm)));return DNORM;}
-function dhAll(){return DHB.map(e=>Object.assign({},e,state.dhn[e.id]||{})).concat(state.dhu.map(e=>Object.assign({mine:true},e)));}
+function dhAll(){const H=new Set(state.dhh||[]);return DHB.filter(e=>!H.has(e.id)).map(e=>Object.assign({},e,state.dhn[e.id]||{})).concat(state.dhu.map(e=>Object.assign({mine:true},e)));}
 function dhGet(id){return dhAll().find(e=>e.id===id);}
 function dhExc(e){return state.dhx[e.id]||e.x||[];}
 function dhOcc(e){const key=e.id+"|"+JSON.stringify(e.v);if(dhCache.has(key))return dhCache.get(key);
@@ -47,8 +47,9 @@ function dhSectionHTML(){
           ${L2.length>1?`<button class="linkbtn sm" data-dhallt="${e.id}|${i}">${dhAllTxt.has(e.id+"|"+i)?"أخفِ النصوص":"اعرض نصوص الكل"}</button>`:""}
           ${L2.filter(x=>dhAllTxt.has(e.id+"|"+i)||dhShow.has(e.id+"|"+x.s+":"+x.a+"|"+x.i)).map(x=>dhAyaHTML(e,x,exc)).join("")}</div>`;}).join("")}
         ${dhMark===e.id?`<p class="help">اضغط على موضع لتعلّمه «مخالفًا للقاعدة» أو تزيل العلامة.</p>`:""}
-        <div class="bar-acts"><button class="btn sm" data-dhtrain="${e.id}">🎯 تدرّب</button><button class="linkbtn sm" data-dhedit="${e.id}">✎ القاعدة</button><button class="linkbtn sm" data-dhmark="${dhMark===e.id?"":e.id}">${dhMark===e.id?"✓ انتهيت":"⚠️ علّم المخالفات"}</button>${e.mine?`<button class="linkbtn sm" data-dhdel="${e.id}" style="color:var(--red)">حذف</button>`:""}</div>
+        <div class="bar-acts"><button class="btn sm" data-dhtrain="${e.id}">🎯 تدرّب</button><button class="linkbtn sm" data-dhedit="${e.id}">✎ القاعدة</button><button class="linkbtn sm" data-dhmark="${dhMark===e.id?"":e.id}">${dhMark===e.id?"✓ انتهيت":"⚠️ علّم المخالفات"}</button><button class="linkbtn sm" data-dhdel="${e.id}" style="color:var(--red)">حذف</button></div>
       </div>`:""}</div>`;}).join("")}
+    ${(state.dhh||[]).length?`<details class="dh-hid"><summary class="meta">ضوابط حذفتها (${state.dhh.length})</summary>${state.dhh.map(id=>{const e=DHB.find(x=>x.id===id);return e?`<div class="dh-hr"><span class="grow">${esc(e.t)}</span><button class="linkbtn sm" data-dhres="${id}">↩ استرجاع</button></div>`:"";}).join("")}</details>`:""}
     ${L.length>6?`<button class="linkbtn sm" data-dhall="1">${dhOpenAll?"أقل":"كل الضوابط ("+L.length+")"}</button>`:""}
     ${dhNew?`<div class="dh-new"><label class="meta">العنوان<input type="text" id="dhT" placeholder="مثلًا: غفور رحيم / رحيم غفور"></label>
       <label class="meta">الصيغ المتشابهة، كل صيغة في سطر<textarea id="dhV" rows="3" placeholder="والله بما تعملون خبير&#10;والله بما يعملون خبير"></textarea></label>
@@ -97,7 +98,7 @@ function dhRate(e,err,n){const t=today();const d=state.dhs[e.id]||(state.dhs[e.i
   else if(err===1&&n>=4){d.due=addDays(t,Math.max(1,Math.round(INTERVALS[Math.min(lv,INTERVALS.length-1)]/2)));}
   else{d.lv=0;d.due=addDays(t,1);}
   state.mlog=state.mlog||{};state.mlog[t]=(state.mlog[t]||0)+1;save();}
-document.addEventListener("click",ev=>{const t=ev.target.closest&&ev.target.closest("[data-dhst],[data-dhopen],[data-dhtrain],[data-dhedit],[data-dhsave],[data-dhreset],[data-dhmark],[data-dhx],[data-dhdel],[data-dhnew],[data-dhall],[data-dhsh],[data-dhallt],#dhAdd");if(!t)return;const d=t.dataset;
+document.addEventListener("click",ev=>{const t=ev.target.closest&&ev.target.closest("[data-dhst],[data-dhopen],[data-dhtrain],[data-dhedit],[data-dhsave],[data-dhreset],[data-dhmark],[data-dhx],[data-dhdel],[data-dhnew],[data-dhall],[data-dhsh],[data-dhallt],[data-dhres],#dhAdd");if(!t)return;const d=t.dataset;
   if(d.dhst){state.dhSt=d.dhst;save();renderList();return;}
   if(d.dhopen){dhOpen=dhOpen===d.dhopen?null:d.dhopen;dhEdit=null;dhMark=null;renderList();return;}
   if(d.dhsh){dhShow.has(d.dhsh)?dhShow.delete(d.dhsh):dhShow.add(d.dhsh);renderList();return;}
@@ -110,7 +111,11 @@ document.addEventListener("click",ev=>{const t=ev.target.closest&&ev.target.clos
   if(d.dhreset){delete state.dhn[d.dhreset];dhEdit=null;save();renderList();toast("رجعت قاعدة التطبيق");return;}
   if(d.dhmark!==undefined){dhMark=d.dhmark||null;renderList();return;}
   if(d.dhx){const [id,k]=d.dhx.split("|");const e=dhGet(id);const L=new Set(dhExc(e));if(L.has(k))L.delete(k);else L.add(k);state.dhx[id]=[...L];save();renderList();return;}
-  if(d.dhdel){if(t.dataset.confirm){state.dhu=state.dhu.filter(x=>x.id!==d.dhdel);delete state.dhs[d.dhdel];delete state.dhx[d.dhdel];dhOpen=null;save();renderList();toast("حُذف الضابط");}else{t.dataset.confirm="1";t.textContent="حذف؟ اضغط مرة أخرى";}return;}
+  if(d.dhdel){if(t.dataset.confirm){const id=d.dhdel;const built=DHB.some(x=>x.id===id);
+      if(built){state.dhh=[...new Set((state.dhh||[]).concat(id))];}else{state.dhu=state.dhu.filter(x=>x.id!==id);delete state.dhx[id];}
+      delete state.dhs[id];dhOpen=null;save();renderList();toast(built?"حُذف الضابط، ويمكنك استرجاعه من «ضوابط حذفتها»":"حُذف الضابط");}
+    else{t.dataset.confirm="1";t.textContent="حذف؟ اضغط مرة أخرى";setTimeout(()=>{if(t.isConnected){delete t.dataset.confirm;t.textContent="حذف";}},3000);}return;}
+  if(d.dhres){state.dhh=(state.dhh||[]).filter(x=>x!==d.dhres);dhOpen=d.dhres;save();renderList();toast("رجع الضابط");return;}
   if(d.dhnew!==undefined){dhNew=d.dhnew==="1";renderList();return;}
   if(t.id==="dhAdd"){const title=document.getElementById("dhT").value.trim().slice(0,120);
     const lines=[...new Set(document.getElementById("dhV").value.split(/\n+/).map(x=>x.trim().replace(/\s+/g," ")).filter(Boolean))].slice(0,8);

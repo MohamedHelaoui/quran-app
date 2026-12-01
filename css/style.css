@@ -656,3 +656,5 @@ input[type=search],input[type=number]{min-height:42px;border-radius:12px}
 .dh-aya mark{background:color-mix(in srgb,var(--gold-leaf) 28%,transparent);color:inherit;border-radius:4px;padding:0 2px}
 .dh-al{font-size:14px;color:var(--indigo-2)}:root[data-theme="dark"] .dh-al{color:#c9d0fb}
 .dh-exb{font-weight:400;font-size:12px;color:var(--amber)}
+.dh-hid{margin-top:10px}.dh-hid summary{cursor:pointer}
+.dh-hr{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
