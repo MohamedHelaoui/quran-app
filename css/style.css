@@ -677,3 +677,15 @@ input[type=search],input[type=number]{min-height:42px;border-radius:12px}
 .qs-part{margin-top:10px}.qs-part .mp-txt{font-size:20px}
 .qs-u{color:var(--red)}
 .qs-fr select{flex:1;min-width:110px}
+
+/* «تكرار الحفظ»: page repetition counters while memorizing */
+.hrep{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)}
+.hrep-row{display:flex;align-items:center;gap:8px;margin-top:6px}
+.hrep-p{flex:1;font-weight:500}
+.hrep-c{min-width:34px;text-align:center;font-family:var(--kufi);font-size:20px;font-variant-numeric:tabular-nums;color:var(--indigo-2)}
+:root[data-theme="dark"] .hrep-c{color:#c9d0fb}
+.hrep-dec{border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:10px;font:inherit;width:36px;height:34px;cursor:pointer}
+.hrep-dec:disabled{opacity:.4}
+.hrep-inc{border:0;border-radius:10px;background:var(--indigo-2);color:#fff;font:inherit;padding:6px 14px;cursor:pointer;touch-action:manipulation}
+:root[data-theme="dark"] .hrep-inc{background:var(--gold-leaf);color:#0d1230}
+.hr-space{height:110px}

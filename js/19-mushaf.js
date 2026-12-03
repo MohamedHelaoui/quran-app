@@ -299,6 +299,7 @@ function renderMushaf(){
       ${g?`<div class="msh-box"><span class="meta" style="color:var(--ink)">متشابهة مع:</span>${g.items.filter(it=>!sameLoc(it,L)).map(it=>`<button class="chip msh-chip" data-goloc="${it.s}:${it.a}:${it.w??""}:${it.we??""}">${esc(locLabel(it))}</button>`).join("")}
           ${noteEdit?`<textarea id="gNote" rows="2" placeholder="كيف تفرّق بينها؟">${esc(g.note)}</textarea><div class="bar-acts"><button class="btn sm" id="gNoteSave">حفظ الملاحظة</button><button class="linkbtn sm" id="gNoteCancel">إلغاء</button></div>`
             :`${g.note?`<div class="note" style="margin-top:4px">📝 ${esc(g.note)}</div>`:""}<div class="bar-acts"><button class="linkbtn sm" id="gNoteBtn">${g.note?"تعديل الملاحظة":"＋ ملاحظة للتفريق"}</button><button class="linkbtn sm" id="mshDel" style="color:var(--red)">إزالة من المتشابهات</button></div>`}</div>`:""}</div>`;})():""}
+    ${(()=>{if(mTk||H||mSel||linkFrom)return "";const hp=hrepPages();const pg=SP.find(x=>hp.includes(x));return pg?hrepBarHTML(pg):"";})()}
     <p class="src" id="mSrc">${H?"رواية حفص عن عاصم · النص والخط من مجمع الملك فهد لطباعة المصحف الشريف (الإصدار 18)":"رواية قالون عن نافع · النص والخط من مجمع الملك فهد لطباعة المصحف الشريف"}</p>`;
   if(mTk) tkBind(); else {
   const qb=document.getElementById("mQhBtn"); if(qb) qb.onclick=()=>{qhShow=!qhShow;try{localStorage.setItem("quran-qh",qhShow?"1":"0");}catch(e){}renderMushaf();toast(qhShow?"تظهر علامة على الكلمات التي تختلف فيها رواية حفص":"أُخفيت علامات الخلاف مع حفص");};
