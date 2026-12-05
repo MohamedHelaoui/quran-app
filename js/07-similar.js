@@ -86,6 +86,7 @@ function renderMutTab(){
     <div class="card mt-tools"><label class="meta" for="mtSur">السورة</label><select id="mtSur"><option value="0">كل السور</option>${SURAHS.map((x,i)=>`<option value="${i+1}" ${mtSur===i+1?"selected":""}>${i+1}. ${esc(x[0])}</option>`).join("")}</select>${mtSur?`<button class="linkbtn sm" id="mtSurX">✕ الكل</button>`:""}</div>
     ${mtExportHTML()}
     ${dhSectionHTML()}
+    ${ssSectionHTML()}
     ${qsSectionHTML()}
     ${state.mutash.length?`<div class="section-t">متشابهاتي (${gs.length}${mtSur?" في "+esc(SURAHS[mtSur-1][0]):""})</div>
     <div class="chips mt-sort"><span class="meta">الترتيب:</span><button class="chip ${sk==="err"?"on":""}" data-mtsort="err">الأكثر خطأً</button><button class="chip ${sk==="msh"?"on":""}" data-mtsort="msh">ترتيب المصحف</button><button class="chip ${sk==="mine"?"on":""}" data-mtsort="mine">ترتيبي</button></div>
