@@ -677,3 +677,13 @@ input[type=search],input[type=number]{min-height:42px;border-radius:12px}
 .qs-part{margin-top:10px}.qs-part .mp-txt{font-size:20px}
 .qs-u{color:var(--red)}
 .qs-fr select{flex:1;min-width:110px}
+
+/* ===== تكرار الصفحة أثناء الحفظ (v76) ===== */
+.hrep{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}
+.hrep-r{display:flex;align-items:center;gap:8px;padding:6px 0}
+.hrep-b{border:0;border-radius:12px;background:var(--indigo-2);color:#fff;font:inherit;font-size:15px;padding:8px 14px;min-width:104px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-tap-highlight-color:transparent}
+.hrep-b:active{transform:scale(.97)}
+.hrep-n{font-family:var(--kufi);font-size:21px;font-weight:600;font-variant-numeric:tabular-nums}
+.hrep-m{border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:12px;font:inherit;width:38px;height:40px;cursor:pointer}
+.hrep-m:disabled{opacity:.4}
+:root[data-theme="dark"] .hrep-b{background:var(--gold-leaf);color:#0d1230}

@@ -64,7 +64,7 @@ function calendarCard(){
 function autoHabits(){
   const a=[
     {id:"review",n:"المراجعة",auto:true,ok:revOk,half:d=>(state.log[d]||0)>0},
-    ...(HUF()?[]:[{id:"hifdh",n:"الحفظ الجديد",auto:true,ok:d=>(state.hlog[d]||0)>0,off:d=>state.plan.on&&!isHifdhDay(d)&&!(state.hlog[d]||0)}]),
+    ...(HUF()?[]:[{id:"hifdh",n:"الحفظ الجديد",auto:true,ok:d=>(state.hlog[d]||0)>0,off:d=>state.plan.on&&(!isHifdhDay(d)||!!(state.plan.pause&&d>=state.plan.pause.since)||!!state.plan.ask)&&!(state.hlog[d]||0)}]),
     {id:"sabah",n:"أذكار الصباح",auto:true,ok:d=>(state.adhLog[d]||[]).includes("sabah")},
     {id:"masa",n:"أذكار المساء",auto:true,ok:d=>(state.adhLog[d]||[]).includes("masa")},
     {id:"nawm",n:"أذكار النوم",auto:true,ok:d=>(state.adhLog[d]||[]).includes("nawm")},
