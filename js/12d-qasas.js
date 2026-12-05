@@ -2,6 +2,9 @@
 // Each part is a surah and a range of ayat. «النصوص» shows the parts one after another, the words found only in that
 // telling coloured; «المشاهد» puts each ayah next to the ones that resemble it in the other parts, differences in red.
 // Training: an ayah of the story is shown, and you say in which surah it is. Data: state.qs, schedule in state.qss.
+// Ready stories: where each prophet's story is told (the parts listed in the appendix «متشابهات قصص الأنبياء»
+// of «مصحف التبيان المفصل»), turned into Qalun numbering and checked against the Qalun text: [title, [[surah, from, to], ...]]
+const QS_TPL=[["قصة آدم عليه السلام",[[2,33,35],[7,10,24],[15,28,43],[17,61,65],[18,49,49],[20,113,121],[38,70,83]]],["قصة نوح عليه السلام",[[7,58,63],[10,71,73],[11,25,49],[23,23,30],[21,75,76],[26,105,122],[71,1,4]]],["قصة هود عليه السلام",[[7,64,71],[11,50,59],[26,123,140],[46,20,25]]],["قصة صالح عليه السلام",[[7,72,78],[11,60,67],[15,80,84],[26,141,159],[27,47,55],[54,23,31]]],["قصة لوط عليه السلام",[[7,79,83],[11,76,82],[15,58,77],[26,160,175],[27,56,60],[29,27,35]]],["قصة شعيب عليه السلام",[[7,84,92],[11,83,95],[26,176,191],[29,36,37]]],["موسى عليه السلام مع فرعون والسحرة",[[7,102,125],[10,75,82],[20,55,72],[26,9,51]]],["موسى عليه السلام مع أهله (النار)",[[20,8,23],[27,7,14],[28,29,35]]],["إبراهيم عليه السلام وضيفه",[[11,68,75],[15,51,60],[51,24,37]]],["إبراهيم عليه السلام مع قومه",[[21,51,72],[26,69,89],[37,83,98]]],["قصة أيوب عليه السلام",[[21,82,83],[38,40,43]]],["قصة يونس عليه السلام",[[37,139,148],[68,48,50]]],["قصة داود عليه السلام",[[21,77,79],[34,10,11],[38,16,19]]],["قصة سليمان عليه السلام",[[21,80,81],[34,12,14]]],["قصة زكريا عليه السلام",[[3,38,41],[19,1,10]]]];
 let qsOpen=null, qsF=null, qsView="m", qsEditR=null;
 function qsAyat(p){const o=[];for(let a=p.a;a<=p.a2;a++)o.push(a);return o;}
 function qsBig(s,a){const W=normIndex()[s-1][a-1];const B=new Set();for(let i=0;i+1<W.length;i++)B.add(W[i]+" "+W[i+1]);return B;}
@@ -30,7 +33,7 @@ function qsTextHTML(q,pi){const P=q.parts,p=P[pi];const other=new Set();P.forEac
     return W.words.map((w,j)=>{const sh=(j>0&&other.has(N[j-1]+" "+N[j]))||(j+1<N.length&&other.has(N[j]+" "+N[j+1]));return sh?esc(w):`<span class="qs-u">${esc(w)}</span>`;}).join(" ")+" "+esc(W.num);}).join(" ");}
 function qsRowHTML(q,row){const P=q.parts;const its=row.map((a,i)=>a===null?null:{s:P[i].s,a,w:null});const live=its.filter(Boolean);
   return `<div class="qs-row">${its.map((it,i)=>it?`<div class="qs-c"><div class="qs-cl">${esc(SURAHS[it.s-1][0])} ${it.a}</div><div class="mq">${live.length>1?diffHTML(it,live.filter(o=>o!==it),{noNext:true}):esc(Q.t[it.s-1][it.a-1])}</div></div>`:"").join("")}
-    ${live.length===1?`<div class="meta qs-only">لا يقابلها شيء في ${P.filter((_,i)=>row[i]===null).map(p=>esc(SURAHS[p.s-1][0])).join(" ولا ")}</div>`:""}</div>`;}
+    ${live.length===1?`<div class="meta qs-only">تنفرد بها ${esc(SURAHS[live[0].s-1][0])} في هذه القصة</div>`:live.length<P.length?`<div class="meta qs-only">ليس لها مقابل في ${[...new Set(P.filter((_,i)=>row[i]===null).map(p=>SURAHS[p.s-1][0]))].map(esc).join("، ")}</div>`:""}</div>`;}
 function qsDue(id){const d=state.qss[id];return !!d&&(d.due||"")<=today();}
 function qsDueIds(){return (state.qs||[]).filter(q=>qsDue(q.id)).map(q=>q.id);}
 function qsSectionHTML(){if(!Q)return "";const L=state.qs||[];const due=qsDueIds().length;
@@ -51,7 +54,9 @@ function qsSectionHTML(){if(!Q)return "";const L=state.qs||[];const due=qsDueIds
     ${qsF?qsFormHTML():`<button class="btn ghost tk-msnew" data-qsnew="1">＋ قصة جديدة</button>`}
   </div>`;}
 function qsFormHTML(){const f=qsF;
+  const have=new Set((state.qs||[]).map(q=>q.t));
   return `<div class="dh-new"><b>${f.id?"تعديل القصة":"قصة جديدة"}</b>
+    ${f.id?"":`<div class="meta">اختر قصة جاهزة (تُملأ مواضعها وتعدّلها كما تحب)، أو اكتب مواضعك:</div><div class="qs-tpl">${QS_TPL.map(([t,P],i)=>`<button class="chip${f.tpl===i?" on":""}" data-qstpl="${i}" title="${esc(P.map(([s,a,b])=>SURAHS[s-1][0]+" "+a+"–"+b).join("، "))}">${have.has(t)?"✓ ":""}${esc(t.replace(/^قصة /,"").replace(/ عليه السلام/,""))}</button>`).join("")}</div>`}
     <label class="meta">العنوان<input type="text" id="qsT" value="${esc(f.t||"")}" placeholder="مثلًا: قصة هود عليه السلام"></label>
     ${f.parts.map((p,i)=>`<div class="tk-row qs-fr" style="margin-top:0"><select data-qfs="${i}" aria-label="السورة">${surOpts(p.s)}</select><label class="meta">من <input type="number" data-qfa="${i}" min="1" value="${p.a||""}"></label><label class="meta">إلى <input type="number" data-qfb="${i}" min="1" value="${p.a2||""}"></label>${f.parts.length>2?`<button class="mt-x" data-qfdel="${i}" aria-label="أزل الموضع">✕</button>`:""}</div>`).join("")}
     ${f.parts.length<6?`<button class="linkbtn sm" data-qfadd="1">＋ موضع آخر</button>`:""}
@@ -95,7 +100,7 @@ function qsRate(q,err,n){const t=today();const d=state.qss[q.id]||(state.qss[q.i
   else if(err===1&&n>=4){d.due=addDays(t,Math.max(1,Math.round(INTERVALS[Math.min(lv,INTERVALS.length-1)]/2)));}
   else{d.lv=0;d.due=addDays(t,1);}
   state.mlog=state.mlog||{};state.mlog[t]=(state.mlog[t]||0)+1;save();}
-document.addEventListener("click",ev=>{const t=ev.target.closest&&ev.target.closest("[data-qsopen],[data-qsv],[data-qstrain],[data-qsr],[data-qsrsave],[data-qsedit],[data-qsdel],[data-qsnew],[data-qfadd],[data-qfdel],#qsSave");if(!t)return;const d=t.dataset;
+document.addEventListener("click",ev=>{const t=ev.target.closest&&ev.target.closest("[data-qsopen],[data-qsv],[data-qstrain],[data-qsr],[data-qsrsave],[data-qsedit],[data-qsdel],[data-qsnew],[data-qfadd],[data-qfdel],[data-qstpl],#qsSave");if(!t)return;const d=t.dataset;
   if(d.qsopen){qsOpen=qsOpen===d.qsopen?null:d.qsopen;qsEditR=null;renderList();return;}
   if(d.qsv){qsView=d.qsv;renderList();return;}
   if(d.qstrain){qsStart(d.qstrain==="due"?qsDueIds():[d.qstrain]);return;}
@@ -104,6 +109,7 @@ document.addEventListener("click",ev=>{const t=ev.target.closest&&ev.target.clos
   if(d.qsedit){const q=state.qs.find(x=>x.id===d.qsedit);if(q){qsF={id:q.id,t:q.t,parts:q.parts.map(p=>Object.assign({},p))};renderList();}return;}
   if(d.qsdel){if(t.dataset.confirm){state.qs=state.qs.filter(x=>x.id!==d.qsdel);delete state.qss[d.qsdel];qsOpen=null;save();renderList();toast("حُذفت القصة");}else{t.dataset.confirm="1";t.textContent="حذف؟ اضغط مرة أخرى";setTimeout(()=>{if(t.isConnected){delete t.dataset.confirm;t.textContent="حذف";}},3000);}return;}
   if(d.qsnew!==undefined){qsF=d.qsnew==="1"?{t:"",parts:[{s:mtSur||7,a:"",a2:""},{s:11,a:"",a2:""}]}:null;renderList();return;}
+  if(d.qstpl!==undefined){const [tt,P]=QS_TPL[+d.qstpl];qsF={t:tt,tpl:+d.qstpl,parts:P.map(([s,a,a2])=>({s,a,a2}))};renderList();const b=document.getElementById("qsSave");if(b)b.scrollIntoView({block:"nearest"});return;}
   if(d.qfadd){qsReadForm();qsF.parts.push({s:qsF.parts[qsF.parts.length-1].s,a:"",a2:""});renderList();return;}
   if(d.qfdel!==undefined){qsReadForm();qsF.parts.splice(+d.qfdel,1);renderList();return;}
   if(t.id==="qsSave"){qsSave();return;}

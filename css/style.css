@@ -687,3 +687,6 @@ input[type=search],input[type=number]{min-height:42px;border-radius:12px}
 .hrep-m{border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:12px;font:inherit;width:38px;height:40px;cursor:pointer}
 .hrep-m:disabled{opacity:.4}
 :root[data-theme="dark"] .hrep-b{background:var(--gold-leaf);color:#0d1230}
+.qs-tpl{display:flex;flex-wrap:wrap;gap:6px}
+.dh-new input[type=text],.dh-new input[type=search]{font:inherit;min-height:42px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--card);color:var(--ink);width:100%}
+.qs-fr label input{width:74px}
