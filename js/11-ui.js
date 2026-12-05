@@ -54,14 +54,23 @@ function renderToday(){
   else if(state.plan.on){
     const done=state.hlog[today()]||0; const por=todaysPortion(); hParts=por;
     if(!por) hifdhHTML=`<div class="card hifdh"><div class="lbl">حفظ اليوم</div><div class="name">أتممت حفظ القرآن كاملًا، بارك الله فيك 🌿</div></div>`;
+    else if(state.plan.pend){const fn=state.plan.pend;
+      hifdhHTML=`<div class="card hifdh"><div class="lbl">أتممت سورة</div><div class="name" style="font-size:22px">أتممت حفظ سورة ${SURAHS[fn-1][0]}، بارك الله فيك 🌿</div>
+        <div class="meta">ماذا تريد الآن؟ أن تتوقف عن الحفظ الجديد لتراجع وتثبّت ما حفظته، أم تبدأ سورة ${SURAHS[por[0].s-1][0]} مباشرة؟</div>
+        <div class="row-btns" style="justify-content:flex-start"><button class="btn" id="hPause">⏸ أتوقف للمراجعة</button><button class="btn ghost" id="hNext">أبدأ سورة ${SURAHS[por[0].s-1][0]}</button></div></div>`;}
+    else if(state.plan.pz){
+      hifdhHTML=`<div class="card hifdh"><div class="lbl">الحفظ الجديد متوقف</div><div class="name" style="font-size:20px">وقت المراجعة والتثبيت</div>
+        <div class="meta">أوقفت الحفظ الجديد ${state.plan.pz===today()?"اليوم":"منذ "+fmtDate(state.plan.pz)+" ("+daysTxt(diffDays(today(),state.plan.pz))+")"}. حين تشعر أنك ثبّتّ ما حفظته، استأنف: سورة ${SURAHS[por[0].s-1][0]}${por[0].from>1?" من الآية "+por[0].from:""}.</div>
+        <div class="row-btns" style="justify-content:flex-start"><button class="btn" id="hResume">▶ استأنف الحفظ</button></div></div>`;}
     else if(!isHifdhDay(today())&&!done&&!showExtra){const nd=nextHifdhDay(today());hifdhHTML=`<div class="card hifdh"><div class="lbl">الحفظ الجديد</div><div class="name" style="font-size:20px">لا حفظ جديد اليوم حسب خطتك</div><div class="meta">الحفظ القادم: ${WDN[wdOf(nd)]} ${fmtDate(nd)} · سورة ${SURAHS[por[0].s-1][0]} من الآية ${por[0].from}. استغلّ اليوم لتثبيت ما حفظته.</div><div class="row-btns" style="justify-content:flex-start"><button class="btn ghost" id="hExtra">أريد أن أحفظ اليوم على أي حال</button></div></div>`;}
-    else if(done&&!showExtra) hifdhHTML=`<div class="card hifdh"><div class="lbl">حفظ اليوم</div><div class="big" style="font-size:30px">أتممت ✓</div><div class="meta">حفظت اليوم ${ayatTxt(done)}. الجديد ${(()=>{const nd=nextHifdhDay(today());return nd===addDays(today(),1)?"غدًا":"يوم "+WDN[wdOf(nd)];})()}: سورة ${SURAHS[por[0].s-1][0]} من الآية ${por[0].from}.</div><div class="row-btns" style="justify-content:flex-start"><button class="btn ghost" id="hExtra">أريد أن أحفظ المزيد اليوم</button></div></div>`;
+    else if(done&&!showExtra) hifdhHTML=`<div class="card hifdh"><div class="lbl">حفظ اليوم</div><div class="big" style="font-size:30px">أتممت ✓</div><div class="meta">حفظت اليوم ${ayatTxt(done)}.${hrepSumTxt()} الجديد ${(()=>{const nd=nextHifdhDay(today());return nd===addDays(today(),1)?"غدًا":"يوم "+WDN[wdOf(nd)];})()}: سورة ${SURAHS[por[0].s-1][0]} من الآية ${por[0].from}.</div><div class="row-btns" style="justify-content:flex-start"><button class="btn ghost" id="hExtra">أريد أن أحفظ المزيد اليوم</button></div></div>`;
     else { const last=por[por.length-1];
       hifdhHTML=`<div class="card hifdh"><div class="lbl">حفظ اليوم${done?" (إضافي)":""} · ${amountTxt(state.plan)}</div>
         ${por.map((p,i)=>`<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:4px"><div class="name" style="font-size:24px">سورة ${SURAHS[p.s-1][0]}</div><div class="meta">${i===por.length-1?`الآيات ${p.from}–<span id="hToTxt">${p.to}</span>`:(p.from===1&&p.to===SURAHS[p.s-1][1]?"كاملة":"الآيات "+p.from+"–"+p.to)} <button class="linkbtn" data-hopen="${i}">📖</button></div></div>`).join("")}
         <div class="meta" id="hSize" style="margin-top:4px">${sizeTxt(por)}</div>
         <div class="seg-form" style="margin-top:8px"><label class="meta">${por.length>1?"آخر سورة: ":""}إلى الآية <input type="number" id="hTo" min="${last.from}" max="${SURAHS[last.s-1][1]}" value="${last.to}"></label></div>
-        <div class="row-btns" style="justify-content:flex-start"><button class="btn" id="hDone">حفظتها ✓</button></div>
+        ${hrepHTML(portionPages(por))}
+        <div class="row-btns" style="justify-content:flex-start"><button class="btn" id="hDone">حفظتها ✓</button><button class="linkbtn" id="hPause">⏸ أوقف الحفظ الجديد مؤقتًا</button></div>
         <p class="help">احفظ المقطع، ثم اختبر نفسك في المصحف بوضع «أول كلمة» أو «إخفاء». عند الضغط على «حفظتها» يُضاف إلى محفوظك وتراجعه غدًا.</p></div>`; }
   } else hifdhHTML=`<p class="meta" style="margin:0 0 10px">تريد أن يقترح عليك التطبيق حفظًا جديدًا كل يوم؟ <button class="linkbtn" data-go="settings">فعّل خطة الحفظ</button></p>`;
   const rec=recentIds(); const recLeft=rec.filter(id=>state.items[id].last!==today());
@@ -75,7 +84,7 @@ function renderToday(){
   tasks.push({n:"المراجعة",ok:!now.length,v:now.length?segTxt(now.length)+(sum>=0.05?" (≈ "+fmtH(sum)+" حزب)":""):(doneToday?"تمّت":"لا شيء مستحق"),act:'data-scroll="sec-review"'});
   {const dg=dueGroups().length; if(dg) tasks.push({n:"مراجعة المتشابهات",ok:false,v:dg===1?"مجموعة واحدة":dg+" مجموعات",act:'data-mqstart="due"'}); else if(state.mlog&&state.mlog[today()]) tasks.push({n:"مراجعة المتشابهات",ok:true,v:"تمّت",act:'data-mqstart="all"'});}
   if(rec.length) tasks.push({n:"المراجعة القريبة",ok:!recLeft.length,v:recLeft.length?segTxt(recLeft.length):"تمّت",act:'data-scroll="sec-recent"'});
-  if(!HUF()&&state.plan.on&&todaysPortion()&&(isHifdhDay(today())||(state.hlog[today()]||0)>0)) tasks.push({n:"الحفظ الجديد",ok:(state.hlog[today()]||0)>0,v:(state.hlog[today()]||0)>0?ayatTxt(state.hlog[today()]):amountTxt(state.plan),act:'data-scroll="sec-hifdh"'});
+  if(!HUF()&&state.plan.on&&!state.plan.pz&&!state.plan.pend&&todaysPortion()&&(isHifdhDay(today())||(state.hlog[today()]||0)>0)) tasks.push({n:"الحفظ الجديد",ok:(state.hlog[today()]||0)>0,v:(state.hlog[today()]||0)>0?ayatTxt(state.hlog[today()]):amountTxt(state.plan),act:'data-scroll="sec-hifdh"'});
   const qt=qadaToday(); if(qt&&qadaLeftTotal()+qt.dT>0&&qt.qT) tasks.push({n:"قضاء الفوائت",ok:qt.ok,v:qt.dT+" / "+qt.qT,act:'data-go="qada"'});
   if(khS&&!khS.finished) tasks.push({n:"ورد الختمة",ok:khS.k.pos>khS.todayEnd,v:khS.k.pos>khS.todayEnd?"تمّ":"ص "+khS.k.pos+"–"+khS.todayEnd,act:'data-go="khatma"'});
   ["sabah","masa"].forEach(k=>{const c=ADHKAR.find(x=>x.k===k);const ok=(state.adhLog[today()]||[]).includes(k);tasks.push({n:c.n,ok,v:ok?"تمّت":"",act:`data-goadh="${k}"`});});
@@ -116,7 +125,20 @@ function renderToday(){
     hTo.oninput=()=>{const t=Math.round(Number(hTo.value));if(t>=last.from&&t<=SURAHS[last.s-1][1]){last.to=t;document.getElementById("hToTxt").textContent=t;document.getElementById("hSize").textContent=sizeTxt(hParts);}};
     document.getElementById("hDone").onclick=()=>{showExtra=false;confirmHifdh(hParts);};}
   const hx=document.getElementById("hExtra"); if(hx) hx.onclick=()=>{showExtra=true;renderToday();};
+  const hp=document.getElementById("hPause"); if(hp) hp.onclick=pauseHifdh;
+  const hn=document.getElementById("hNext"); if(hn) hn.onclick=()=>{state.plan.pend=0;showExtra=true;save();render();};
+  const hr=document.getElementById("hResume"); if(hr) hr.onclick=resumeHifdh;
 }
+// «تكرار الحفظ»: one counter per page of today's portion (the same counter is shown at the bottom of the mushaf)
+function hrepHTML(pages){if(!pages.length)return "";
+  return `<div class="hrep"><div class="meta">كم مرة كرّرت كل صفحة اليوم؟ <span style="opacity:.8">(والعدّاد نفسه أسفل المصحف 📖)</span></div>${pages.map(pg=>{const c=hrepGet(pg);
+    return `<div class="hrep-row"><span class="hrep-p">صفحة ${pg}</span><button class="hrep-dec" data-hrdec="${pg}" ${c?"":"disabled"} aria-label="إنقاص واحدة">−</button><b class="hrep-c">${c}</b><button class="hrep-inc" data-hrinc="${pg}">＋ مرة</button></div>`;}).join("")}</div>`;}
+function hrepSumTxt(){const r=(state.hrep||{})[today()]||{};const ks=Object.keys(r).map(Number).sort((a,b)=>a-b);return ks.length?" التكرار: "+ks.map(pg=>"صفحة "+pg+" × "+r[pg]).join("، ")+".":"";}
+function hrepBarHTML(pg){const c=hrepGet(pg);
+  return `<div class="hr-space" aria-hidden="true"></div><div class="tk-bar hr-bar"><button class="tk-dec" data-hrdec="${pg}" ${c?"":"disabled"} aria-label="إنقاص واحدة">−1</button><button class="tk-inc" data-hrinc="${pg}"><span class="tk-c">${c}</span><span class="tk-l">قرأت صفحة ${pg} مرة</span></button></div>`;}
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-hrinc],[data-hrdec]");if(!t)return;
+  const inc=t.dataset.hrinc!==undefined;hrepAdd(Number(inc?t.dataset.hrinc:t.dataset.hrdec),inc?1:-1);
+  if(view==="mushaf"){const y=window.scrollY;clearRev();renderMushaf();window.scrollTo(0,y);}else renderToday();});
 
 function editorHTML(n){
   const ayat=SURAHS[n-1][1]; const st=statusOf(n); const sg=segs(n);

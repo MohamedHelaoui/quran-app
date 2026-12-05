@@ -20,6 +20,7 @@ function todaysPortion(){
       if(pl.unit!=="ayah"&&portionSize(parts)>target){const over=portionSize(parts)-target;part.to--;const under=target-portionSize(parts);if(over<under)part.to++;break;}
     }
     if(portionSize(parts)>=target*0.85||free(part.to+1)) break;
+    if(askAfter(n)) break; // a surah of a page or more is finished: the person chooses what comes next
     // surah finished: continue with the next surah in order if its start is free
     oi++; if(oi>=order.length) break;
     const nn=order[oi]; if(isCovered(nn,1)) break;
@@ -29,16 +30,29 @@ function todaysPortion(){
 }
 function remainingH(){let h=0;for(let n=1;n<=114;n++){const q=SURAHS[n-1][1];let a=1;while(a<=q){if(isCovered(n,a)){a++;continue;}let b=a;while(b+1<=q&&!isCovered(n,b+1))b++;h+=rangeH(n,a,b);a=b+1;}}return h;}
 function dailyH(){const pl=state.plan;return pl.unit==="ayah"?pl.amount*60/6214:pl.unit==="page"?pl.amount*60/604:pl.amount*UNITS[pl.unit].h;}
+// When a surah of a page or more is finished, ask: pause new memorization to review, or start the next surah at once
+function askAfter(n){return state.plan.ask&&rangePages(n,1,SURAHS[n-1][1])>=0.99;}
+function pauseHifdh(){state.plan.pend=0;if(!state.plan.pz)state.plan.pz=today();save();render();toast("أوقفت الحفظ الجديد. راجع وثبّت، ثم استأنف متى شئت");}
+function resumeHifdh(){const pl=state.plan;if(pl.pz&&pl.pz<today())pl.pzs=(pl.pzs||[]).concat([[pl.pz,addDays(today(),-1)]]).slice(-100);pl.pz="";pl.pend=0;showExtra=true;save();render();}
+function pageOfAya(n,a){return Math.floor(LINES[n-1][(a-1)*2]/15)+1;}
+function portionPages(parts){const o=[];for(const p of parts||[])for(let pg=pageOfAya(p.s,p.from);pg<=pageOfAya(p.s,p.to);pg++)if(!o.includes(pg))o.push(pg);return o;}
+function hrepGet(pg){return ((state.hrep||{})[today()]||{})[pg]||0;}
+function hrepAdd(pg,k){const t=today();state.hrep=state.hrep||{};const r=state.hrep[t]=state.hrep[t]||{};const v=Math.max(0,(r[pg]||0)+k);if(v)r[pg]=v;else delete r[pg];if(!Object.keys(r).length)delete state.hrep[t];save();}
+// pages that get the repetition counter: today's portion (while memorizing) and any page already counted today
+function hrepPages(){if(HUF()||!state.plan.on)return [];const o=Object.keys((state.hrep||{})[today()]||{}).map(Number);
+  if(!state.plan.pend&&!state.plan.pz){const por=todaysPortion();for(const pg of portionPages(por))if(!o.includes(pg))o.push(pg);}return o;}
 let lastHifdh=null;
 function confirmHifdh(parts){
-  const before=JSON.parse(JSON.stringify({items:state.items,hlog:state.hlog}));
+  const before=JSON.parse(JSON.stringify({items:state.items,hlog:state.hlog,plan:state.plan}));
   const tm=addDays(today(),1); let ay=0;
   for(const p of parts){state.items[idOf(p.s,p.from,p.to)]=newItem(p.s,p.from,p.to,{due:tm,newAt:today()});ay+=p.to-p.from+1;}
   state.hlog[today()]=(state.hlog[today()]||0)+ay;
+  const fin=parts.filter(p=>p.to===SURAHS[p.s-1][1]&&statusOf(p.s)==="full"&&askAfter(p.s)).pop();
+  if(fin&&nextStart()) state.plan.pend=fin.s;
   lastHifdh=before; save(); render();
   toast("بارك الله فيك! حفظت "+ayatTxt(ay)+"، وستراجعها غدًا",false);
   document.getElementById("toast").insertAdjacentHTML("beforeend",`<button id="undoH">تراجع</button>`);
-  document.getElementById("undoH").onclick=()=>{if(!lastHifdh)return;state.items=lastHifdh.items;state.hlog=lastHifdh.hlog;lastHifdh=null;save();render();hideToast();};
+  document.getElementById("undoH").onclick=()=>{if(!lastHifdh)return;state.items=lastHifdh.items;state.hlog=lastHifdh.hlog;state.plan=lastHifdh.plan;lastHifdh=null;save();render();hideToast();};
 }
 
 let lastUndo=null;
