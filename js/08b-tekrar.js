@@ -55,6 +55,7 @@ function tkAddHTML(){
       `<div class="tk-row"><select id="tkS" aria-label="السورة">${surOpts(2)}</select></div><div class="tk-row"><label class="meta">من آية <input type="number" id="tkA" min="1" value="1"></label><label class="meta">إلى آية <input type="number" id="tkA2" min="1" placeholder="آخر السورة"></label></div>`}
     <div class="tk-row"><label class="meta">عدد المرات <input type="number" id="tkN" min="1" max="10000" value="${state.tk.n}"></label><button class="btn" id="tkAddBtn">＋ أضف للتكرار</button></div>
     <label class="setting" style="cursor:pointer;margin-top:12px"><span class="meta" style="color:var(--ink)">أزِل المقطع وحده حين أتمّ العدد</span><input type="checkbox" id="tkAuto" ${state.tk.auto?"checked":""} style="width:22px;height:22px;flex:none"></label>
+    <label class="setting" style="cursor:pointer"><span class="meta" style="color:var(--ink)">📝 أكتب المقطع على اللوح من حفظي قبل أن أكرّره</span><input type="checkbox" id="tkLwOpt" ${state.tk.lw!==false?"checked":""} style="width:22px;height:22px;flex:none"></label>
     <label class="setting" style="cursor:pointer"><span class="meta" style="color:var(--ink)">بعد الإتمام، يعود المقطع لتكرار قصير</span><input type="checkbox" id="tkRem" ${state.tk.rem?"checked":""} style="width:22px;height:22px;flex:none"></label>
     ${state.tk.rem?`<div class="tk-row"><label class="meta">بعد (أيام) <input type="text" inputmode="numeric" id="tkRi" value="${state.tk.ri.join("، ")}" style="width:110px;text-align:center"></label><label class="meta">مرات <input type="number" id="tkRn" min="1" max="1000" value="${state.tk.rn}"></label></div>`:""}
     ${state.tkDone.length?`<details class="tk-hist" ${tkDoneOpen?"open":""} id="tkHist"><summary class="meta">ما أتممت تكراره (${state.tkDone.length})</summary><ul class="tk-ul">${state.tkDone.map((d,j)=>[d,j]).reverse().slice(0,tkHistAll?200:30).map(([d,j])=>`<li><div class="grow"><div>${esc(d.l)}</div><div class="meta">${d.n} مرة · ${esc(fmtDayAr(d.d))}</div></div><button class="linkbtn sm" data-tkhdel="${j}" style="color:var(--red)" aria-label="حذف">✕</button></li>`).join("")}</ul>
@@ -92,7 +93,7 @@ function tkBindEdit(){
   document.getElementById("tkeReset").onclick=()=>{document.getElementById("tkeC").value=0;};
 }
 function tkOpen(x){
-  loadQ().then(()=>{mTk=tkKey(x);tkFocus=false;tkFocusN=0;mTkBack=null;mSel=null;selAnchor=null;linkFrom=null;linkTo=null;mHi=null;tfOpen=false;mtOpen=false;clearRev();setView("mushaf");tkTabs();window.scrollTo(0,0);}).catch(()=>toast("تعذّر تحميل المصحف"));}
+  loadQ().then(()=>{mTk=tkKey(x);tkLw=null;if(state.tk.lw!==false&&!x.lw)lwStart(x);tkFocus=false;tkFocusN=0;mTkBack=null;mSel=null;selAnchor=null;linkFrom=null;linkTo=null;mHi=null;tfOpen=false;mtOpen=false;clearRev();setView("mushaf");tkTabs();window.scrollTo(0,0);}).catch(()=>toast("تعذّر تحميل المصحف"));}
 function tkTabs(){document.querySelectorAll(".tabbar button").forEach(b=>b.classList.toggle("on",b.dataset.v==="today"));}
 function tkExit(){mTk=null;mTkBack=null;mSel=null;clearRev();setView("today");}
 function tkTopHTML(){const x=tkItem(); if(!x) return "";
@@ -100,6 +101,7 @@ function tkTopHTML(){const x=tkItem(); if(!x) return "";
   return `<div class="tk-top"><button class="icon-nav" id="tkBack" aria-label="رجوع إلى مراجعتي">→</button><div class="grow"><div class="tk-t">${esc(tkTitle(x))}</div><div class="meta">${esc(tkSub(x))}</div></div></div>
     <div class="tk-modes"><div class="seg-ctl" role="group" aria-label="طريقة العرض">${["عرض","أول كلمة","إخفاء"].map((t,i)=>`<button data-mmode="${i}" class="${mMode===i?"on":""}">${t}</button>`).join("")}</div>
       <button class="icon-nav ${tk15?"on":""}" id="tk15Btn" aria-label="${tk15?"أسطر المصحف (اضغط للنص المتصل)":"نص متصل (اضغط لأسطر المصحف)"}" title="${tk15?"أسطر المصحف":"نص متصل"}" style="font:600 12px 'Readex Pro',sans-serif">١٥</button>
+      <button class="icon-nav" id="tkLawh" aria-label="اللوح" title="اللوح" style="font-size:15px">📝</button>
       <button class="linkbtn sm" id="tkSettled" style="color:var(--red)">رسخ، أزِله</button></div>
     ${(()=>{const w=tkWeakN(x);return w||tkFocus?`<button class="chip tk-fchip${tkFocus?" on":""}" id="tkFocus">${tkFocus?"↩ المقطع كاملًا":"⚠️ كرّر ما أخطأت فيه فقط ("+ayatTxt(w)+")"}</button>`:"";})()}
     <p class="help" style="margin:2px 0 8px">${segMode()?"اضغط على الآية لتظهر جملة جملة، ومطوّلًا على كلمة لتسجيل خطأ أو متشابه.":mMode===1?"اضغط على الآية لتظهر كاملة. بعد كل مرة تختفي من جديد.":"اضغط على كلمة أو على رقم الآية لتسجيل خطأ أو ربط متشابه."}</p>
@@ -110,12 +112,14 @@ function tkTopHTML(){const x=tkItem(); if(!x) return "";
 function tkFinish(x,noRem){
   state.tkDone.push({l:tkTitle(x)+(x.ty==="a"?"":" ("+tkRangeTxt(x)+")")+(x.r!==undefined?" · "+tkRemTxt(x):""),n:x.c||x.n,d:today()}); if(state.tkDone.length>200)state.tkDone=state.tkDone.slice(-200);
   const nx=x.r===undefined?0:x.r+1;
+  delete x.lw;lwDel(tkKey(x));  // «المحو»: the board is wiped
   if(!noRem&&state.tk.rem&&nx<state.tk.ri.length){x.r=nx;x.due=addDays(today(),state.tk.ri[nx]);x.c=0;x.n=state.tk.rn;delete x.d;return state.tk.ri[nx];}
   state.rv=state.rv.filter(y=>y!==x);return 0;}
 function tkDoneMsg(x,k,pre){return pre+(k?" · يعود للتكرار ("+state.tk.rn+" مرات) بعد "+daysTxt(k):"");}
 function tkBind(){
   const x=tkItem(); if(!x){tkExit();return;}
   document.getElementById("tkBack").onclick=tkExit;
+  document.getElementById("tkLawh").onclick=()=>{tkLw="w";lwKey=null;lwDoc=null;lwUndo=[];lwMarks=new Set();renderMushaf();window.scrollTo(0,0);};
   const st=document.getElementById("tkSettled"); st.onclick=()=>{if(st.dataset.confirm){const t0=tkTitle(x);const k=tkFinish(x);save();tkExit();toast(tkDoneMsg(x,k,t0+" أُزيل من مراجعتي"));}else{st.dataset.confirm="1";st.textContent="أزِله؟ اضغط مرة أخرى";setTimeout(()=>{if(st.isConnected){delete st.dataset.confirm;st.textContent="رسخ، أزِله";}},3000);}};
   const inc=document.getElementById("tkInc"); if(inc) inc.onclick=()=>{const t=today();x.c=Math.min(x.n,x.c+1);x.d=t;state.tkl[t]=(state.tkl[t]||0)+1;
     clearRev();
@@ -132,11 +136,12 @@ function tkBackHTML(){return mTkBack?`<div class="tk-return"><span class="meta">
 // leave the repetition screen for the whole mushaf (to link a mutashabih elsewhere, or to open a linked place); it can be resumed
 function tkPause(){if(mTk){mTkBack=mTk;mTk=null;}}
 function tkResume(){if(mTkBack){mTk=mTkBack;mTkBack=null;mSel=null;selAnchor=null;noteEdit=false;clearRev();tkTabs();}}
-document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-tkty],[data-tkopen],[data-tkedit],[data-tkrdel],#tkReturn,#tkAuto,#tkRem,#tkHist>summary,#tkUp>summary,#tkFocus2,[data-tkhdel],#tkHistAll,#tkHistClr");if(!t)return;const d=t.dataset;
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-tkty],[data-tkopen],[data-tkedit],[data-tkrdel],#tkReturn,#tkAuto,#tkRem,#tkLwOpt,#tkHist>summary,#tkUp>summary,#tkFocus2,[data-tkhdel],#tkHistAll,#tkHistClr");if(!t)return;const d=t.dataset;
   if(d.tkhdel!==undefined){const j=Number(d.tkhdel);if(state.tkDone[j]){state.tkDone.splice(j,1);tkDoneOpen=true;save();render();toast("حُذف من القائمة");}return;}
   if(t.id==="tkHistAll"){tkHistAll=true;tkDoneOpen=true;render();return;}
   if(t.id==="tkHistClr"){if(t.dataset.confirm){state.tkDone=[];tkDoneOpen=false;save();render();toast("حُذفت القائمة");}else{t.dataset.confirm="1";t.textContent="حذف الكل؟ اضغط مرة أخرى";setTimeout(()=>{if(t.isConnected){delete t.dataset.confirm;t.textContent="حذف الكل";}},3000);}return;}
   if(t.id==="tkFocus2"){tkFocus=false;tkFocusN=0;clearRev();renderMushaf();return;}
+  if(t.id==="tkLwOpt"){state.tk.lw=t.checked;save();return;}
   if(t.id==="tkRem"){state.tk.rem=t.checked;save();render();return;}
   if(t.id==="tkUp"||t.parentElement&&t.parentElement.id==="tkUp"){tkUpOpen=!document.getElementById("tkUp").open;return;}
   if(d.tkrdel!==undefined){const x=state.rv[Number(d.tkrdel)];if(x&&x.k==="t"){state.rv=state.rv.filter(y=>y!==x);save();render();toast("أُلغي تكرار "+tkTitle(x));}return;}

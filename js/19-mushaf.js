@@ -202,6 +202,7 @@ window.addEventListener("resize",()=>{if(view!=="mushaf")return;if(isSpread()!==
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(view==="mushaf"&&fitOn())fitMushaf();});
 function renderMushaf(){
   const el=document.getElementById("v-mushaf"); const keepY=window.scrollY;
+  if(mTk&&tkLw&&Q){document.body.classList.remove("m-read");renderLawh(el);return;}
   document.body.classList.toggle("m-read",mRead&&view==="mushaf"&&!mTk);
   if(!Q){
     el.innerHTML=`<div class="card empty"><p class="meta">جارٍ تحميل المصحف…</p></div>`;
