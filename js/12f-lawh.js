@@ -3,6 +3,7 @@
 // passage in the rasm of the Qalun mushaf; you tap the words you got wrong (as the sheikh does with the board) and they
 // are recorded as mistakes. Then the repetition starts. The board is kept on this device (IndexedDB), and wiped
 // («المحو») when the passage is done or comes back for a reminder.
+let lwZ=(()=>{try{return Math.min(4,Math.max(1,+localStorage.getItem("quran-lwz")||1));}catch(e){return 1;}})(), lwPinch=null, lwCurCancel=null;
 let tkLw=null, lwDoc=null, lwKey=null, lwTool="pen", lwUndo=[], lwPen=false, lwMarks=new Set(), lwBg=(()=>{try{return localStorage.getItem("quran-lwbg")||"r";}catch(e){return "r";}})();
 const LW_W=1000, LW_H=1400;  // stored coordinates: a page is 1000 × 1400
 function lwDB(){return new Promise((ok,no)=>{const r=indexedDB.open("quran-lawh",1);r.onupgradeneeded=()=>r.result.createObjectStore("l");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});}
@@ -17,11 +18,11 @@ function renderLawh(el){const x=tkItem();if(!x){tkLw=null;tkExit();return;}
   el.innerHTML=`<div class="tk-top"><button class="icon-nav" id="lwBack" aria-label="رجوع إلى مراجعتي">→</button><div class="grow"><div class="tk-t">${esc(tkTitle(x))}</div><div class="meta">${esc(tkSub(x))}</div></div></div>
     ${W?`<p class="help" style="margin:0 0 8px">اكتب المقطع من حفظك، ثم صحّحه على المصحف قبل أن تبدأ التكرار.</p>
       <div class="lw-bar"><div class="seg-ctl" role="group" aria-label="الأداة"><button data-lwt="pen" class="${lwTool==="pen"?"on":""}">✏️ قلم</button><button data-lwt="red" class="lw-red${lwTool==="red"?" on":""}">🖍️ أحمر</button><button data-lwt="er" class="${lwTool==="er"?"on":""}">🧽 ممحاة</button></div>
-        <button class="btn ghost sm" id="lwUndo" ${lwUndo.length?"":"disabled"}>↶ تراجع</button>
+        <button class="btn ghost sm" id="lwUndo" ${lwUndo.length?"":"disabled"}>↶ تراجع</button>${lwZoomHTML()}
         <div class="seg-ctl" role="group" aria-label="سطور اللوح"><button data-lwbg="r" class="${lwBg==="r"?"on":""}">مسطّر</button><button data-lwbg="15" class="${lwBg==="15"?"on":""}">15 سطرًا</button><button data-lwbg="b" class="${lwBg==="b"?"on":""}">أبيض</button></div></div>`
      :`<p class="help" style="margin:0 0 8px">قارن لوحك بالمصحف، واضغط على كل كلمة أخطأت فيها أو نسيتها في النص. تُسجَّل خطأً وتظهر في التكرار. ويمكنك أن تصحّح على لوحك بالأحمر.</p>
-       <div class="lw-bar"><div class="seg-ctl" role="group" aria-label="الأداة"><button data-lwt="red" class="lw-red${lwTool!=="er"?" on":""}">🖍️ أحمر</button><button data-lwt="er" class="${lwTool==="er"?"on":""}">🧽 ممحاة</button></div><button class="btn ghost sm" id="lwUndo" ${lwUndo.length?"":"disabled"}>↶ تراجع</button></div>`}
-    <div class="lw-wrap${W?"":" lw-cmp"}"><div class="lw-pages">${lwDoc.p.map((_,i)=>`<canvas class="lw-c" data-lwp="${i}"></canvas>`).join("")}
+       <div class="lw-bar"><div class="seg-ctl" role="group" aria-label="الأداة"><button data-lwt="red" class="lw-red${lwTool!=="er"?" on":""}">🖍️ أحمر</button><button data-lwt="er" class="${lwTool==="er"?"on":""}">🧽 ممحاة</button></div><button class="btn ghost sm" id="lwUndo" ${lwUndo.length?"":"disabled"}>↶ تراجع</button>${lwZoomHTML()}</div>`}
+    <div class="lw-wrap${W?"":" lw-cmp"}"><div><div class="lw-scroll" id="lwScroll"><div class="lw-pages" style="width:${lwZ*100}%">${lwDoc.p.map((_,i)=>`<canvas class="lw-c" data-lwp="${i}"></canvas>`).join("")}</div></div>
       ${W?`<div class="bar-acts"><button class="btn ghost sm" id="lwAdd">＋ صفحة</button><button class="linkbtn sm" id="lwClear" style="color:var(--red)">امحُ اللوح</button></div>`:""}</div>
       ${W?"":lwTextHTML(x)}</div>
     <div class="lw-foot">${W?`<button class="linkbtn sm" id="lwSkip">تخطَّ اللوح</button><button class="btn" id="lwDone">✓ كتبت، صحّح</button>`
@@ -36,6 +37,8 @@ function lwBind(el,x){
   const cs=[...el.querySelectorAll(".lw-c")];cs.forEach(c=>lwSetup(c,true));
   const on=(id,f)=>{const b=document.getElementById(id);if(b)b.onclick=f;};
   on("lwBack",()=>{tkLw=null;tkExit();});
+  on("lwZo",()=>lwSetZoom(lwZ-.5));on("lwZi",()=>lwSetZoom(lwZ+.5));on("lwZv",()=>lwSetZoom(1));
+  lwPinchBind(document.getElementById("lwScroll"));
   on("lwUndo",()=>{const u=lwUndo.pop();if(!u)return;const pg=lwDoc.p[u.p];if(u.t==="add")pg.s.splice(pg.s.indexOf(u.s),1);else u.s.forEach(o=>pg.s.splice(Math.min(o.i,pg.s.length),0,o.s));lwSave();renderMushaf();});
   on("lwAdd",()=>{lwDoc.p.push({s:[]});lwSave();renderMushaf();setTimeout(()=>{const c=document.querySelectorAll(".lw-c");c[c.length-1].scrollIntoView({block:"center"});},50);});
   on("lwClear",ev=>{const b=ev.currentTarget;if(b.dataset.confirm){lwDoc={p:[{s:[]}]};lwUndo=[];lwSave();renderMushaf();}else{b.dataset.confirm="1";b.textContent="امحُ كل اللوح؟ اضغط مرة أخرى";}});
@@ -50,17 +53,19 @@ function lwBind(el,x){
     const g=document.getElementById("lwGo");if(g)g.textContent=(lwMarks.size?"صحّحت ("+lwMarks.size+")":"لا أخطاء")+"، ابدأ التكرار";});
 }
 function lwSetup(c,edit){const pi=+c.dataset.lwp;const pg=lwDoc.p[pi];
-  const fit=()=>{const w=c.clientWidth||c.parentElement.clientWidth;const h=w*LW_H/LW_W;const r=window.devicePixelRatio||1;c.width=Math.round(w*r);c.height=Math.round(h*r);c.style.height=h+"px";lwDraw(c,pg);};
+  const fit=c._fit=()=>{const w=c.clientWidth||c.parentElement.clientWidth;const h=w*LW_H/LW_W;const r=window.devicePixelRatio||1;c.width=Math.round(w*r);c.height=Math.round(h*r);c.style.height=h+"px";lwDraw(c,pg);};
   fit(); if(!edit) return;
-  if(lwPen) c.style.touchAction="pan-y";
+  if(lwPen) c.style.touchAction="pan-x pan-y";
   let cur=null;
   const pt=e=>{const b=c.getBoundingClientRect();return [Math.round((e.clientX-b.left)*LW_W/b.width),Math.round((e.clientY-b.top)*LW_W/b.width)];};
-  c.onpointerdown=e=>{if(e.pointerType==="pen"&&!lwPen){lwPen=true;document.querySelectorAll(".lw-c").forEach(z=>z.style.touchAction="pan-y");}
+  c.onpointerdown=e=>{if(e.pointerType==="pen"&&!lwPen){lwPen=true;document.querySelectorAll(".lw-c").forEach(z=>z.style.touchAction="pan-x pan-y");}
     if(lwPen&&e.pointerType==="touch")return;  // with a stylus, the finger scrolls
+    if(lwPinch)return;
     e.preventDefault();c.setPointerCapture(e.pointerId);const p=pt(e);
     if(lwTool==="er"){cur={er:[],p:pi};lwErase(pg,p,cur);lwDraw(c,pg);return;}
-    cur={s:{w:e.pointerType==="pen"?Math.round(4+(e.pressure||.5)*6):6,d:[p[0],p[1]]},p:pi};if(lwTool==="red")cur.s.c="r";};
-  c.onpointermove=e=>{if(!cur)return;e.preventDefault();const ev=e.getCoalescedEvents?e.getCoalescedEvents():[e];
+    cur={s:{w:Math.round((e.pointerType==="pen"?4+(e.pressure||.5)*6:6)/Math.sqrt(lwZ)),d:[p[0],p[1]]},p:pi};if(lwTool==="red")cur.s.c="r";
+    lwCurCancel=()=>{if(cur&&!cur.er){cur=null;lwDraw(c,pg);}};};
+  c.onpointermove=e=>{if(!cur)return;if(lwPinch){lwCurCancel&&lwCurCancel();return;}e.preventDefault();const ev=e.getCoalescedEvents?e.getCoalescedEvents():[e];
     for(const q of ev){const p=pt(q);if(cur.er){lwErase(pg,p,cur);}else{const d=cur.s.d;const dx=p[0]-d[d.length-2],dy=p[1]-d[d.length-1];if(dx*dx+dy*dy>=4)d.push(p[0],p[1]);}}
     if(cur.er)lwDraw(c,pg);else lwDrawLive(c,cur.s);};
   const end=()=>{if(!cur)return;if(cur.er){if(cur.er.length){lwUndo.push({t:"er",p:pi,s:cur.er.reverse()});lwSave();}}else{pg.s.push(cur.s);lwUndo.push({t:"add",p:pi,s:cur.s});lwSave();lwDraw(c,pg);}
@@ -80,3 +85,22 @@ function lwDraw(c,pg){const g=c.getContext("2d");const w=c.width,h=c.height;g.cl
   const ink=getComputedStyle(document.documentElement).getPropertyValue("--ink")||"#111";pg.s.forEach(s=>{g.strokeStyle=ink;lwStroke(g,s,k);});}
 function lwDrawLive(c,s){const g=c.getContext("2d");const k=c.width/LW_W;g.strokeStyle=s.c==="r"?LW_RED:(getComputedStyle(document.documentElement).getPropertyValue("--ink")||"#111");const d=s.d;if(d.length<4)return;
   const t={w:s.w,d:d.slice(-6),c:s.c};lwStroke(g,t,k);}
+
+// ---- zoom: the − / ＋ buttons, or two fingers (pinch), as in note-taking apps; the stylus keeps writing ----
+function lwZoomHTML(){return `<div class="lw-zoom" role="group" aria-label="التكبير"><button class="btn ghost sm" id="lwZo" ${lwZ<=1?"disabled":""} aria-label="تصغير">−</button><button class="linkbtn sm" id="lwZv" title="رجوع إلى 100%">${Math.round(lwZ*100)}%</button><button class="btn ghost sm" id="lwZi" ${lwZ>=4?"disabled":""} aria-label="تكبير">＋</button></div>`;}
+function lwSetZoom(z,cx,cy){z=Math.min(4,Math.max(1,Math.round(z*20)/20));const sc=document.getElementById("lwScroll");if(!sc)return;const pages=sc.firstElementChild;const old=lwZ;if(z===old)return;
+  const r=pages.getBoundingClientRect();const sr=sc.getBoundingClientRect();
+  const ax=cx===undefined?sr.left+sr.width/2:cx, ay=cy===undefined?window.innerHeight/2:cy;
+  const fx=(ax-r.left)/r.width, fy=(ay-r.top)/r.height;   // the point under the fingers, as a fraction of the pages
+  lwZ=z;try{localStorage.setItem("quran-lwz",z);}catch(_){}
+  pages.style.width=(z*100)+"%";sc.querySelectorAll(".lw-c").forEach(c=>c._fit&&c._fit());
+  const r2=pages.getBoundingClientRect();
+  sc.scrollLeft+= (r2.left+fx*r2.width)-ax; window.scrollBy(0,(r2.top+fy*r2.height)-ay);
+  const v=document.getElementById("lwZv");if(v)v.textContent=Math.round(z*100)+"%";const zo=document.getElementById("lwZo"),zi=document.getElementById("lwZi");if(zo)zo.disabled=z<=1;if(zi)zi.disabled=z>=4;}
+function lwPinchBind(sc){if(!sc)return;let raf=0;
+  const d=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+  sc.addEventListener("touchstart",e=>{if(e.touches.length===2){lwPinch={d0:d(e.touches),z0:lwZ};lwCurCancel&&lwCurCancel();}},{passive:true});
+  sc.addEventListener("touchmove",e=>{if(!lwPinch||e.touches.length!==2)return;e.preventDefault();const t=e.touches;const z=lwPinch.z0*d(t)/lwPinch.d0;const cx=(t[0].clientX+t[1].clientX)/2,cy=(t[0].clientY+t[1].clientY)/2;
+    cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>lwSetZoom(z,cx,cy));},{passive:false});
+  const end=e=>{if(lwPinch&&e.touches.length<2)setTimeout(()=>{lwPinch=null;},80);};
+  sc.addEventListener("touchend",end);sc.addEventListener("touchcancel",end);}

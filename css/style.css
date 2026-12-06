@@ -709,3 +709,6 @@ input[type=search],input[type=number]{min-height:42px;border-radius:12px}
 .lw-sh{font-family:var(--kufi);text-align:center;color:var(--indigo-2);font-size:18px;margin:4px 0}
 @media (min-width:860px){.lw-cmp{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}.lw-cmp .lw-txt{position:sticky;top:8px;max-height:calc(100vh - 160px);overflow:auto}}
 @media (max-width:859px){.lw-cmp{display:flex;flex-direction:column-reverse;gap:12px}}
+.lw-scroll{overflow-x:auto;overflow-y:visible;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;border-radius:8px}
+.lw-pages{margin-inline:auto}
+.lw-zoom{display:flex;align-items:center;gap:2px}.lw-zoom .btn{min-width:38px;padding-inline:8px}
