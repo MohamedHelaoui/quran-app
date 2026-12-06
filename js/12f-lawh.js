@@ -16,10 +16,11 @@ function renderLawh(el){const x=tkItem();if(!x){tkLw=null;tkExit();return;}
   const W=tkLw==="w";
   el.innerHTML=`<div class="tk-top"><button class="icon-nav" id="lwBack" aria-label="رجوع إلى مراجعتي">→</button><div class="grow"><div class="tk-t">${esc(tkTitle(x))}</div><div class="meta">${esc(tkSub(x))}</div></div></div>
     ${W?`<p class="help" style="margin:0 0 8px">اكتب المقطع من حفظك، ثم صحّحه على المصحف قبل أن تبدأ التكرار.</p>
-      <div class="lw-bar"><div class="seg-ctl" role="group" aria-label="الأداة"><button data-lwt="pen" class="${lwTool==="pen"?"on":""}">✏️ قلم</button><button data-lwt="er" class="${lwTool==="er"?"on":""}">🧽 ممحاة</button></div>
+      <div class="lw-bar"><div class="seg-ctl" role="group" aria-label="الأداة"><button data-lwt="pen" class="${lwTool==="pen"?"on":""}">✏️ قلم</button><button data-lwt="red" class="lw-red${lwTool==="red"?" on":""}">🖍️ أحمر</button><button data-lwt="er" class="${lwTool==="er"?"on":""}">🧽 ممحاة</button></div>
         <button class="btn ghost sm" id="lwUndo" ${lwUndo.length?"":"disabled"}>↶ تراجع</button>
         <div class="seg-ctl" role="group" aria-label="سطور اللوح"><button data-lwbg="r" class="${lwBg==="r"?"on":""}">مسطّر</button><button data-lwbg="15" class="${lwBg==="15"?"on":""}">15 سطرًا</button><button data-lwbg="b" class="${lwBg==="b"?"on":""}">أبيض</button></div></div>`
-     :`<p class="help" style="margin:0 0 8px">قارن لوحك بالمصحف، واضغط على كل كلمة أخطأت فيها أو نسيتها في النص. تُسجَّل خطأً وتظهر في التكرار.</p>`}
+     :`<p class="help" style="margin:0 0 8px">قارن لوحك بالمصحف، واضغط على كل كلمة أخطأت فيها أو نسيتها في النص. تُسجَّل خطأً وتظهر في التكرار. ويمكنك أن تصحّح على لوحك بالأحمر.</p>
+       <div class="lw-bar"><div class="seg-ctl" role="group" aria-label="الأداة"><button data-lwt="red" class="lw-red${lwTool!=="er"?" on":""}">🖍️ أحمر</button><button data-lwt="er" class="${lwTool==="er"?"on":""}">🧽 ممحاة</button></div><button class="btn ghost sm" id="lwUndo" ${lwUndo.length?"":"disabled"}>↶ تراجع</button></div>`}
     <div class="lw-wrap${W?"":" lw-cmp"}"><div class="lw-pages">${lwDoc.p.map((_,i)=>`<canvas class="lw-c" data-lwp="${i}"></canvas>`).join("")}
       ${W?`<div class="bar-acts"><button class="btn ghost sm" id="lwAdd">＋ صفحة</button><button class="linkbtn sm" id="lwClear" style="color:var(--red)">امحُ اللوح</button></div>`:""}</div>
       ${W?"":lwTextHTML(x)}</div>
@@ -31,7 +32,8 @@ function lwTextHTML(x){let h="",last=0;
     h+=P.words.map((w,i)=>{const k=s+":"+a+":"+i;const on=lwMarks.has(k);const old=!on&&mistCount(s,a,i)>0;return `<span class="lw-w${on?" on":""}${old?" old":""}" data-lwm="${k}">${esc(w)}</span>`;}).join(" ")+` <span class="lw-n">${esc(P.num)}</span> `;});
   return `<div class="lw-txt mp-txt">${h}</div>`;}
 function lwBind(el,x){
-  const cs=[...el.querySelectorAll(".lw-c")];cs.forEach(c=>lwSetup(c,tkLw==="w"));
+  if(tkLw==="c"&&lwTool==="pen")lwTool="red";
+  const cs=[...el.querySelectorAll(".lw-c")];cs.forEach(c=>lwSetup(c,true));
   const on=(id,f)=>{const b=document.getElementById(id);if(b)b.onclick=f;};
   on("lwBack",()=>{tkLw=null;tkExit();});
   on("lwUndo",()=>{const u=lwUndo.pop();if(!u)return;const pg=lwDoc.p[u.p];if(u.t==="add")pg.s.splice(pg.s.indexOf(u.s),1);else u.s.forEach(o=>pg.s.splice(Math.min(o.i,pg.s.length),0,o.s));lwSave();renderMushaf();});
@@ -57,7 +59,7 @@ function lwSetup(c,edit){const pi=+c.dataset.lwp;const pg=lwDoc.p[pi];
     if(lwPen&&e.pointerType==="touch")return;  // with a stylus, the finger scrolls
     e.preventDefault();c.setPointerCapture(e.pointerId);const p=pt(e);
     if(lwTool==="er"){cur={er:[],p:pi};lwErase(pg,p,cur);lwDraw(c,pg);return;}
-    cur={s:{w:e.pointerType==="pen"?Math.round(4+(e.pressure||.5)*6):6,d:[p[0],p[1]]},p:pi};};
+    cur={s:{w:e.pointerType==="pen"?Math.round(4+(e.pressure||.5)*6):6,d:[p[0],p[1]]},p:pi};if(lwTool==="red")cur.s.c="r";};
   c.onpointermove=e=>{if(!cur)return;e.preventDefault();const ev=e.getCoalescedEvents?e.getCoalescedEvents():[e];
     for(const q of ev){const p=pt(q);if(cur.er){lwErase(pg,p,cur);}else{const d=cur.s.d;const dx=p[0]-d[d.length-2],dy=p[1]-d[d.length-1];if(dx*dx+dy*dy>=4)d.push(p[0],p[1]);}}
     if(cur.er)lwDraw(c,pg);else lwDrawLive(c,cur.s);};
@@ -70,10 +72,11 @@ function lwLines(g,w,h){const k=w/LW_W;g.strokeStyle=getComputedStyle(document.d
   if(lwBg==="b")return;const n=lwBg==="15"?15:18;const top=60*k,bot=h-50*k,step=(bot-top)/n;
   g.beginPath();for(let i=1;i<=n;i++){const y=Math.round(top+i*step)+.5;g.moveTo(30*k,y);g.lineTo(w-30*k,y);}g.stroke();
   if(lwBg==="15"){g.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue("--gold-leaf")||"#c9a24a";g.strokeRect(20*k,20*k,w-40*k,h-40*k);}}
-function lwStroke(g,s,k){const d=s.d;g.lineWidth=s.w*k;g.lineCap="round";g.lineJoin="round";g.beginPath();g.moveTo(d[0]*k,d[1]*k);
+const LW_RED="#c62828";
+function lwStroke(g,s,k){const d=s.d;if(s.c==="r")g.strokeStyle=LW_RED;g.lineWidth=s.w*k;g.lineCap="round";g.lineJoin="round";g.beginPath();g.moveTo(d[0]*k,d[1]*k);
   if(d.length===2){g.lineTo(d[0]*k+.1,d[1]*k);}else for(let j=2;j<d.length-2;j+=2){const mx=(d[j]+d[j+2])/2,my=(d[j+1]+d[j+3])/2;g.quadraticCurveTo(d[j]*k,d[j+1]*k,mx*k,my*k);}
   if(d.length>2)g.lineTo(d[d.length-2]*k,d[d.length-1]*k);g.stroke();}
 function lwDraw(c,pg){const g=c.getContext("2d");const w=c.width,h=c.height;g.clearRect(0,0,w,h);lwLines(g,w,h);const k=w/LW_W;
-  g.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue("--ink")||"#111";pg.s.forEach(s=>lwStroke(g,s,k));}
-function lwDrawLive(c,s){const g=c.getContext("2d");const k=c.width/LW_W;g.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue("--ink")||"#111";const d=s.d;if(d.length<4)return;
-  const t={w:s.w,d:d.slice(-6)};lwStroke(g,t,k);}
+  const ink=getComputedStyle(document.documentElement).getPropertyValue("--ink")||"#111";pg.s.forEach(s=>{g.strokeStyle=ink;lwStroke(g,s,k);});}
+function lwDrawLive(c,s){const g=c.getContext("2d");const k=c.width/LW_W;g.strokeStyle=s.c==="r"?LW_RED:(getComputedStyle(document.documentElement).getPropertyValue("--ink")||"#111");const d=s.d;if(d.length<4)return;
+  const t={w:s.w,d:d.slice(-6),c:s.c};lwStroke(g,t,k);}

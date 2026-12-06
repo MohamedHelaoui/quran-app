@@ -698,7 +698,7 @@ input[type=search],input[type=number]{min-height:42px;border-radius:12px}
 .lw-pages{display:grid;gap:12px}
 .lw-c{display:block;width:100%;background:#fffdf6;border:1px solid var(--line);border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.06);touch-action:none;cursor:crosshair}
 :root[data-theme="dark"] .lw-c{background:#1b1f38}
-.lw-cmp .lw-c{cursor:default;touch-action:auto}
+.lw-red.on{background:#c62828!important;border-color:#c62828!important;color:#fff!important}
 .lw-foot{position:fixed;bottom:calc(72px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 24px));z-index:8;display:flex;justify-content:space-between;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 10px;box-shadow:0 8px 24px rgba(15,20,60,.18)}
 .lw-wrap{margin-bottom:150px}
 .lw-txt{font-family:"Qaloon",serif;font-size:24px;line-height:2.2;text-align:justify;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
