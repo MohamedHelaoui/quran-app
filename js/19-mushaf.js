@@ -57,7 +57,8 @@ function qhBoxHTML(L){
     <div class="qh-k"><b>${esc(e[5])}</b> · ${esc(QH_KIND[e[5]]||"")}</div></div>`).join("")}
     <p class="help" style="margin:4px 0 0">مقارنة آلية بين نصَّي مجمع الملك فهد للروايتين.</p></div>`;
 }
-function setView(v){const changed=view!==v;if(v!=="mushaf"){mTk=null;mTkBack=null;}view=v;document.body.classList.toggle("m-read",v==="mushaf"&&mRead&&!mTk);if(v!=="mushaf")document.body.classList.remove("m-spread");document.querySelectorAll(".tabbar button").forEach(x=>x.classList.toggle("on",x.dataset.v===v));document.querySelectorAll(".icon-btn[data-go=settings]").forEach(x=>x.classList.toggle("on",v==="settings"));render();if(changed)window.scrollTo(0,0);}
+const MORE_V=["more","khatma","adhkar","maps","week","qada"];
+function setView(v){const changed=view!==v;if(v!=="mushaf"){mTk=null;mTkBack=null;}view=v;document.body.classList.toggle("m-read",v==="mushaf"&&mRead&&!mTk);if(v!=="mushaf")document.body.classList.remove("m-spread");document.querySelectorAll(".tabbar button").forEach(x=>x.classList.toggle("on",x.dataset.v===v||(x.dataset.v==="more"&&MORE_V.includes(v))));document.querySelectorAll(".icon-btn[data-go=settings]").forEach(x=>x.classList.toggle("on",v==="settings"));render();if(changed)window.scrollTo(0,0);}
 function openMushaf(sn,from,to){
   afterQ().then(()=>{mPage=pageOfQ(sn,from);mHi=isH()?{s:sn,from:q2h(sn,from),to:q2h(sn,to)}:{s:sn,from,to};clearRev();mScroll=true;setView("mushaf");window.scrollTo(0,0);})
   .catch(()=>toast("تعذّر تحميل المصحف"));

@@ -712,3 +712,20 @@ input[type=search],input[type=number]{min-height:42px;border-radius:12px}
 .lw-scroll{overflow-x:auto;overflow-y:visible;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;border-radius:8px}
 .lw-pages{margin-inline:auto}
 .lw-zoom{display:flex;align-items:center;gap:2px}.lw-zoom .btn{min-width:38px;padding-inline:8px}
+
+/* bottom bar: 5 tabs, the rest under "المزيد" */
+.tabbar{grid-template-columns:repeat(5,1fr)}
+.tabbar .t-more{display:none!important}
+.more-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.more-tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:start;padding:16px 14px;border:1px solid var(--line);border-radius:var(--radius,14px);background:var(--card);color:inherit;font:inherit;cursor:pointer}
+.more-tile svg{width:28px;height:28px;fill:none;stroke:var(--gold-leaf);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;margin-bottom:4px}
+.more-tile b{font-size:16px}
+.more-tile span{font-size:12.5px;color:var(--muted,#777)}
+.more-tile:active{transform:scale(.98)}
+.more-tile:focus-visible{outline:2px solid var(--gold-leaf);outline-offset:2px}
+/* المتشابهات: one section at a time */
+.mt-tabs{display:flex;gap:4px;overflow-x:auto;margin:0 0 12px;padding:4px;background:var(--card);border:1px solid var(--line);border-radius:999px;scrollbar-width:none}
+.mt-tabs button{flex:1 0 auto;border:0;background:transparent;color:inherit;font:inherit;font-size:14px;padding:8px 12px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.mt-tabs button.on{background:var(--indigo);color:#fff}
+.mt-tabs button small{opacity:.7;font-size:11px}
+.mt-tabs button:focus-visible{outline:2px solid var(--gold-leaf);outline-offset:2px}

@@ -62,6 +62,9 @@ function allSugg(){
 }
 function sigItems(sig){return sig.split(",").map(k=>{const [s,a]=k.split(":").map(Number);return {s,a,w:null};});}
 function sugDone(sig){if(state.mdis.includes(sig))return true;const its=sigItems(sig);const g=groupOf(its[0]);return !!g&&its.every(it=>g.items.some(o=>o.s===it.s&&o.a===it.a));}
+let mtTab="g";
+function mtTabsHTML(){const n=k=>k==='dh'?(state.dhu||[]).length:k==='qs'?(state.qs||[]).length:0;
+  return `<div class="mt-tabs" role="tablist">${[["g","الربط"],["dh","الضوابط"],["ss","في السورة نفسها"],["qs","القصص"]].map(([k,t])=>`<button role="tab" class="${mtTab===k?"on":""}" aria-selected="${mtTab===k}" data-mttab="${k}">${t}${n(k)?` <small>${n(k)}</small>`:""}</button>`).join("")}</div>`;}
 let mutOpenAll=false, sugN=10, surOpen=false, mtSur=0, mtDelAsk=null;
 // order of "my" groups: by mistakes, mushaf order, or the user's own order (array order, moved with ↑ ↓)
 function mtSortKey(){return state.mtSort||"err";}
@@ -83,11 +86,9 @@ function renderMutTab(){
   const shownG=mutOpenAll?gs:gs.slice(0,15);
   el.innerHTML=`<h2 class="page-t">المتشابهات</h2>
     <div class="card" style="margin-bottom:12px">${state.mutash.length?`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span><b>مراجعة المتشابهات</b><span class="meta" style="display:block">${dg?(dg===1?"مجموعة واحدة مستحقة":dg+" مجموعات مستحقة"):"لا شيء مستحق اليوم"}</span></span><button class="btn sm" data-mqstart="${dg?"due":"all"}">${dg?"ابدأ":"راجع الكل"}</button></div>`:`<p class="help" style="margin:0">اربط الآيات المتشابهة لتراجعها معًا: من الاقتراحات أدناه، أو في المصحف بضغطة مطوّلة على كلمة.</p>`}</div>
-    <div class="card mt-tools"><label class="meta" for="mtSur">السورة</label><select id="mtSur"><option value="0">كل السور</option>${SURAHS.map((x,i)=>`<option value="${i+1}" ${mtSur===i+1?"selected":""}>${i+1}. ${esc(x[0])}</option>`).join("")}</select>${mtSur?`<button class="linkbtn sm" id="mtSurX">✕ الكل</button>`:""}</div>
-    ${mtExportHTML()}
-    ${dhSectionHTML()}
-    ${ssSectionHTML()}
-    ${qsSectionHTML()}
+    ${mtTabsHTML()}
+    ${mtTab==="qs"||mtTab==="ss"?"":`<div class="card mt-tools"><label class="meta" for="mtSur">السورة</label><select id="mtSur"><option value="0">كل السور</option>${SURAHS.map((x,i)=>`<option value="${i+1}" ${mtSur===i+1?"selected":""}>${i+1}. ${esc(x[0])}</option>`).join("")}</select>${mtSur?`<button class="linkbtn sm" id="mtSurX">✕ الكل</button>`:""}</div>`}
+    ${mtTab==="dh"?dhSectionHTML():mtTab==="ss"?ssSectionHTML():mtTab==="qs"?qsSectionHTML():`${mtExportHTML()}
     ${state.mutash.length?`<div class="section-t">متشابهاتي (${gs.length}${mtSur?" في "+esc(SURAHS[mtSur-1][0]):""})</div>
     <div class="chips mt-sort"><span class="meta">الترتيب:</span><button class="chip ${sk==="err"?"on":""}" data-mtsort="err">الأكثر خطأً</button><button class="chip ${sk==="msh"?"on":""}" data-mtsort="msh">ترتيب المصحف</button><button class="chip ${sk==="mine"?"on":""}" data-mtsort="mine">ترتيبي</button></div>
     ${sk==="mine"?`<p class="help" style="margin:0 0 8px">رتّبها بالأسهم ↑ ↓، وتُراجَع بهذا الترتيب.</p>`:""}
@@ -95,7 +96,7 @@ function renderMutTab(){
       return groupHTML(g,`${mc?`<div class="meta" style="margin-top:6px;color:var(--red)">⚠️ ${errTxt(mc)} خطأ في هذه المواضع</div>`:""}<div class="bar-acts mt-acts">${sk==="mine"?`<button class="btn ghost sm" data-mtup="${g.id}" ${i?"":"disabled"} aria-label="أعلى">↑</button><button class="btn ghost sm" data-mtdn="${g.id}" ${i<A.length-1?"":"disabled"} aria-label="أسفل">↓</button>`:""}<span class="grow"></span>${mtDelAsk===g.id?`<button class="btn sm" style="background:var(--red);color:#fff" data-mtdel="${g.id}">تأكيد الحذف</button><button class="btn ghost sm" data-mtdel="">إلغاء</button>`:`<button class="btn ghost sm" data-mtask="${g.id}">🗑 حذف</button>`}</div>`,true);}).join("")+(!mutOpenAll&&!mtSur&&gs.length>15?`<button class="linkbtn" data-mtall="1" style="padding:6px 0">عرض الكل (${gs.length})</button>`:""):`<p class="meta">لا متشابهات مسجّلة في هذه السورة.</p>`}`:""}
     <div class="section-t" style="margin-top:20px">اقتراحات (${sug.length}${mtSur?" في "+esc(SURAHS[mtSur-1][0]):""}) <span>📚 من كتاب المتشابهات، والباقي آيات تشترك في 6 كلمات أو أكثر · اختر ما تريد</span></div>
     ${sug.length?sug.slice(0,sugN).map(sig=>{const its=sigItems(sig);return groupHTML({items:its,note:""},`${sigCur(sig)?`<div class="meta" style="margin-top:6px">📚 من كتاب المتشابهات</div>`:""}<div class="bar-acts" style="margin-top:8px"><button class="btn sm" data-sgadd="${sig}">سجّل</button><button class="btn ghost sm" data-sgno="${sig}">لا</button></div>`);}).join("")+(sug.length>sugN?`<button class="linkbtn" data-sgmore="1" style="padding:6px 0">المزيد</button>`:""):`<p class="meta">لا اقتراحات أخرى.</p>`}
-    <p class="help">المعلَّمة بـ📚 من بيانات متشابهات القرآن للقارئ إدريس العاصم رحمه الله (مقابَلة على ترقيم قالون). الباقي محسوب آليًا من تطابق الكلمات، فقد تفوتها متشابهات تختلف في كلمة، وقد تقترح ما لا يُعدّ متشابهًا؛ فأنت تختار.</p>`;
+    <p class="help">المعلَّمة بـ📚 من بيانات متشابهات القرآن للقارئ إدريس العاصم رحمه الله (مقابَلة على ترقيم قالون). الباقي محسوب آليًا من تطابق الكلمات، فقد تفوتها متشابهات تختلف في كلمة، وقد تقترح ما لا يُعدّ متشابهًا؛ فأنت تختار.</p>`}`;
 
   {const ms=document.getElementById("mtSur");if(ms)ms.onchange=()=>{mtSur=Number(ms.value);mtDelAsk=null;renderList();};}}
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-sgadd],[data-sgno],[data-sgmore],[data-mtall],[data-sugl],#sugMore,[data-mtsort],[data-mtup],[data-mtdn],[data-mtask],[data-mtdel],[data-mtrm],#mtSurX");if(!t)return;const d=t.dataset;
