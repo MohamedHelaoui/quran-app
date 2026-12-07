@@ -166,7 +166,7 @@ function fitOn(){return (mFit||mRead)&&!lowLand()&&!mTk;}
 function isSpread(){return !mTk&&window.innerWidth>window.innerHeight&&window.innerWidth>=900&&window.innerHeight>=560;}
 function spreadPages(){if(!isSpread())return [mPage];const r=mPage%2?mPage:mPage-1;return r+1<=604?[r,r+1]:[r];}
 function pgStep(){return isSpread()?2:1;}
-function fitKey(){return [RIW,(typeof m15!=="undefined"&&m15)?15:0,mRead?1:0,spreadPages().join("-"),window.innerWidth,window.innerHeight,thOn?1:0,document.fonts&&document.fonts.status].join("|");}
+function fitKey(){return [RIW,(typeof on15==="function"&&on15())?15:0,mRead?1:0,spreadPages().join("-"),window.innerWidth,window.innerHeight,thOn?1:0,document.fonts&&document.fonts.status].join("|");}
 function setRead(on){mRead=on;try{localStorage.setItem("quran-read",on?"1":"0");}catch(e){}renderMushaf();mushafTop();}
 const fitCache=new Map();
 function fitAvail(){const tb=document.querySelector(".tabbar");return window.innerHeight-(tb?tb.getBoundingClientRect().height:0)-10;}
