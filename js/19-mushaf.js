@@ -169,7 +169,7 @@ function pgStep(){return isSpread()?2:1;}
 function fitKey(){return [RIW,(typeof on15==="function"&&on15())?15:0,mRead?1:0,spreadPages().join("-"),window.innerWidth,window.innerHeight,thOn?1:0,document.fonts&&document.fonts.status].join("|");}
 function setRead(on){mRead=on;try{localStorage.setItem("quran-read",on?"1":"0");}catch(e){}renderMushaf();mushafTop();}
 const fitCache=new Map();
-function fitAvail(){const tb=document.querySelector(".tabbar");return window.innerHeight-(tb?tb.getBoundingClientRect().height:0)-10;}
+function fitAvail(){const tb=document.querySelector(".tabbar");const r=tb&&tb.getBoundingClientRect();return window.innerHeight-(r&&r.width>window.innerWidth/2?r.height:0)-10;}
 function fitMushaf(){
   const card=document.querySelector("#v-mushaf .m-box"); if(!card) return;
   if(card.classList.contains("mushaf")) card.classList.toggle("fit",fitOn());
@@ -201,6 +201,7 @@ function mushafTop(){if(!fitOn()){window.scrollTo(0,0);return;}const c=document.
 let lastSpread=isSpread(), lastLow=lowLand();
 window.addEventListener("resize",()=>{if(view!=="mushaf")return;if(isSpread()!==lastSpread||lowLand()!==lastLow){lastLow=lowLand();renderMushaf();mushafTop();}else if(fitOn())fitMushaf();});
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(view==="mushaf"&&fitOn())fitMushaf();});
+let mToolsOpen=false;
 function renderMushaf(){
   const el=document.getElementById("v-mushaf"); const keepY=window.scrollY;
   if(mTk&&tkLw&&Q){document.body.classList.remove("m-read");renderLawh(el);return;}
@@ -257,22 +258,19 @@ function renderMushaf(){
     </div>`;
   const opts=SURAHS.map((x,i)=>`<option value="${i+1}" ${first&&first[0]===i+1?"selected":""}>${i+1}. ${x[0]}</option>`).join("");
   el.innerHTML=(mTk?tkTopHTML():`<div class="m-bar">
-      <select id="mSura" aria-label="السورة">${opts}</select>
-      <label class="meta">صفحة <input type="number" id="mPg" min="1" max="604" value="${mPage}"></label>
-      <button class="icon-nav ${mSearch.open?"on":""}" id="mSrchBtn" aria-label="بحث" title="بحث في المصحف" style="font-size:16px">🔍</button>
-      ${HUF()?`<button class="icon-nav" id="mMapBtn" aria-label="خريطة السورة" title="خريطة السورة" style="font-size:15px">🗺</button>`:""}
-      <button class="icon-nav" id="mReadBtn" aria-label="ملء الشاشة: الصفحة وحدها" title="ملء الشاشة" style="font-size:16px">⛶</button>
-      <button class="icon-nav ${m15?"on":""}" id="m15Btn" aria-label="${m15?"15 سطرًا كالمصحف المطبوع (اضغط للنص المتصل)":"نص متصل (اضغط لـ15 سطرًا كالمصحف المطبوع)"}" title="${m15?"15 سطرًا":"نص متصل"}" style="font:600 12px 'Readex Pro',sans-serif">١٥</button>
-      <button class="icon-nav ${numLat?"on":""}" id="mNumBtn" aria-label="${numLat?"أرقام الآيات 1 2 3 (اضغط للأرقام الهندية)":"أرقام الآيات الهندية (اضغط لـ 1 2 3)"}" title="أرقام الآيات" style="font:600 11px 'Readex Pro',sans-serif">${numLat?"123":"١٢٣"}</button>
-      <button class="icon-nav ${mFit?"on":""}" id="mFitBtn" aria-label="${mFit?"صفحة كاملة (اضغط للخط الكبير)":"خط كبير (اضغط للصفحة الكاملة)"}" title="${mFit?"صفحة كاملة":"خط كبير"}" style="font-size:16px">${mFit?"📄":"🔠"}</button>
-      ${THM?`<button class="icon-nav ${thOn?"on":""}" id="mThBtn" aria-label="ألوان الموضوعات" title="ألوان الموضوعات" style="font-size:16px">🎨</button>`:""}
-      ${HUF()&&!H?`<button class="icon-nav ${qhShow?"on":""}" id="mQhBtn" aria-label="الفروق مع رواية حفص" title="الفروق مع حفص" style="font-size:15px">⇄</button>`:""}
-      ${HUF()?`<button class="icon-nav riw ${H?"on":""}" id="mRiwBtn" aria-label="الرواية: ${H?"حفص (اضغط لقالون)":"قالون (اضغط لحفص)"}" title="الرواية">${H?"حفص":"قالون"}</button>`:""}
-      <div class="seg-ctl" role="group" aria-label="طريقة العرض">${["عرض","أول كلمة","إخفاء"].map((x,i)=>`<button data-mmode="${i}" class="${mMode===i?"on":""}">${x}</button>`).join("")}</div>
-
+      <div class="m-pick"><select id="mSura" aria-label="السورة">${opts}</select><label class="m-pgl">ص <input type="number" id="mPg" min="1" max="604" value="${mPage}" aria-label="الصفحة"></label></div>
+      <button class="m-ib ${mSearch.open?"on":""}" id="mSrchBtn" aria-label="بحث في المصحف" title="بحث"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg></button>
+      <button class="m-ib ${mToolsOpen?"on":""}" id="mToolsBtn" aria-label="أدوات المصحف" aria-expanded="${mToolsOpen}" title="أدوات المصحف"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+      <div class="seg-ctl m-modes" role="group" aria-label="طريقة العرض">${["عرض","أول كلمة","إخفاء"].map((x,i)=>`<button data-mmode="${i}" class="${mMode===i?"on":""}">${x}</button>`).join("")}</div>
+      ${HUF()?`<button class="m-riw ${H?"on":""}" id="mRiwQ" aria-label="الرواية: ${H?"حفص (اضغط لقالون)":"قالون (اضغط لحفص)"}">${H?"حفص":"قالون"}</button>`:""}
     </div>
-    ${HUF()&&!linkFrom&&!H?tkBackHTML()+rvMushafHTML():""}
-    <p class="help" style="margin-top:-4px">${H?"مصحف حفص للقراءة والمراجعة فقط. الأخطاء والمتشابهات و«مراجعتي» تبقى في مصحف قالون."+(segMode()?" اضغط على الآية لتظهر جملة جملة (عند كل وقف).":mMode===1?" اضغط على الآية لتظهر كاملة.":""):linkFrom?"":segMode()?"اضغط على الآية لتظهر جملة جملة (عند كل وقف)، واضغط على جملة ظاهرة لإخفائها. اضغط مطوّلًا على كلمة لتحديدها: تسجيل خطأ أو متشابهات.":mMode===0?"اضغط على كلمة لتحديدها، أو على رقم الآية لتحديد الآية كاملة: ثم سجّل خطأً أو اربطها بموضع مشابه.":"اقرأ من حفظك، والضغط على الآية يُظهرها كاملة."+" بعد ظهورها كاملة، اضغط على كلمة أو على رقم الآية لتسجيل خطأ."}</p>
+    ${mToolsOpen?`<div class="m-sheet-bg" id="mToolsBg"></div><div class="m-sheet" role="dialog" aria-label="أدوات المصحف"><span class="m-grab" aria-hidden="true"></span>
+      <div class="m-sheet-h"><b>أدوات المصحف</b><button class="m-ib" id="mToolsX" aria-label="إغلاق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="m-tools"><button class="m-tl${m15?" on":""}" id="m15Btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 10h14M5 14h14M5 18h14"/></svg><b>${m15?"15 سطرًا":"نص متصل"}</b><span>${m15?"كالمصحف المطبوع":"الآيات متتابعة"}</span></button><button class="m-tl${mFit?" on":""}" id="mFitBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h9l3 3v14H6z"/></svg><b>${mFit?"صفحة كاملة":"خط كبير"}</b><span>${mFit?"الصفحة على الشاشة":"مع التمرير"}</span></button><button class="m-tl${numLat?" on":""}" id="mNumBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8v8M11 8h3v4h-3v4h3M17 8h2v8"/></svg><b>أرقام الآيات</b><span>${numLat?"1 2 3":"١ ٢ ٣"}</span></button>${THM?`<button class="m-tl${thOn?" on":""}" id="mThBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="2.5"/><circle cx="16" cy="9" r="2.5"/><circle cx="12" cy="16" r="2.5"/></svg><b>ألوان الموضوعات</b><span>مقاطع السورة</span></button>`:""}${HUF()&&!H?`<button class="m-tl${qhShow?" on":""}" id="mQhBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg><b>الفروق مع حفص</b><span>تمييز مواضع الخلاف</span></button>`:""}${HUF()?`<button class="m-tl${H?" on":""}" id="mRiwBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h9l3 3v13H6z"/><path d="M9 11h6M9 15h4"/></svg><b>الرواية</b><span>${H?"حفص":"قالون"}</span></button>`:""}${HUF()?`<button class="m-tl${false?" on":""}" id="mMapBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.5l5.5-2.5 6 2.5 5.5-2.5v13.5l-5.5 2.5-6-2.5-5.5 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg><b>خريطة السورة</b><span>موضوعات السورة</span></button>`:""}<button class="m-tl${false?" on":""}" id="mReadBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><b>ملء الشاشة</b><span>الصفحة وحدها</span></button></div>
+      ${HUF()&&!linkFrom&&!H?`<div class="m-sheet-sec">${rvMushafHTML()}</div>`:""}
+      <p class="help m-tl-help">${H?"مصحف حفص للقراءة والمراجعة فقط. الأخطاء والمتشابهات و«مراجعتي» تبقى في مصحف قالون."+(segMode()?" اضغط على الآية لتظهر جملة جملة (عند كل وقف).":mMode===1?" اضغط على الآية لتظهر كاملة.":""):linkFrom?"":segMode()?"اضغط على الآية لتظهر جملة جملة (عند كل وقف)، واضغط على جملة ظاهرة لإخفائها. اضغط مطوّلًا على كلمة لتحديدها: تسجيل خطأ أو متشابهات.":mMode===0?"اضغط على كلمة لتحديدها، أو على رقم الآية لتحديد الآية كاملة: ثم سجّل خطأً أو اربطها بموضع مشابه.":"اقرأ من حفظك، والضغط على الآية يُظهرها كاملة."+" بعد ظهورها كاملة، اضغط على كلمة أو على رقم الآية لتسجيل خطأ."}</p>
+    </div>`:""}
+    ${HUF()&&!linkFrom&&!H?tkBackHTML():""}
     ${linkFrom?`<div class="link-banner"><div style="min-width:0"><b>اختر الموضع المشابه</b><div class="meta" style="color:inherit;opacity:.85">${linkTo?"المختار: "+esc(locLabel(linkTo))+(linkTo.w!==null?" · اضغط كلمة أخرى في الآية لتوسيع العبارة":""):"من "+esc(locLabel(linkFrom))+" · اذهب إلى أي صفحة واضغط على الكلمة، أو على رقم الآية"}</div></div>
       <div style="display:flex;gap:6px;flex:none">${linkTo?`<button class="btn" id="linkOk" style="background:var(--gold-leaf);color:#0d1230">ربط</button>`:""}<button class="btn ghost" id="linkCancel">إلغاء</button></div></div>`:""}
     ${searchPanelHTML()}
@@ -307,15 +305,19 @@ function renderMushaf(){
   const rb=document.getElementById("mRiwBtn"); if(rb) rb.onclick=()=>setRiw(H?"q":"h");
   document.getElementById("mSura").onchange=e=>{const sn=Number(e.target.value);mPage=MD().p[sn-1][0];clearRev();mSel=null;renderMushaf();};
   document.getElementById("mPg").onchange=e=>goPage(e.target.value);
+  {const tb=document.getElementById("mToolsBtn");if(tb)tb.onclick=()=>{mToolsOpen=!mToolsOpen;renderMushaf();};
+   const cl=()=>{mToolsOpen=false;renderMushaf();};["mToolsX","mToolsBg"].forEach(i=>{const e=document.getElementById(i);if(e)e.onclick=cl;});
+   const rq=document.getElementById("mRiwQ");if(rq)rq.onclick=()=>setRiw(isH()?"q":"h");
+   ["mReadBtn","mMapBtn"].forEach(i=>{const e=document.getElementById(i);if(e)e.addEventListener("pointerdown",()=>{mToolsOpen=false;});});}
   document.getElementById("mSrchBtn").onclick=()=>{mSearch.open=!mSearch.open;renderMushaf();const i=document.getElementById("sQ");if(i)i.focus();};
   bindSearch();
-  document.getElementById("mReadBtn").onclick=()=>{setRead(true);toast("ملء الشاشة · ✕ في الأعلى للخروج");};
+  (document.getElementById("mReadBtn")||{}).onclick=()=>{setRead(true);toast("ملء الشاشة · ✕ في الأعلى للخروج");};
   const su=document.getElementById("mStepUp"),sd=document.getElementById("mStepDn"); if(su) su.onclick=()=>stepPhrase(-1); if(sd) sd.onclick=()=>stepPhrase(1);
   const rx=document.getElementById("mReadX"); if(rx) rx.onclick=()=>setRead(false);
   const mpb=document.getElementById("mMapBtn"); if(mpb) mpb.onclick=()=>openMap((mSel&&!isH()&&mSel.s)||(mHi&&mHi.s)||Number(document.getElementById("mSura").value)||1);
-  document.getElementById("mNumBtn").onclick=()=>{numLat=!numLat;try{localStorage.setItem("quran-num",numLat?"l":"a");}catch(e){}renderMushaf();toast(numLat?"أرقام الآيات: 1 2 3":"أرقام الآيات: ١ ٢ ٣");};
-  document.getElementById("m15Btn").onclick=()=>{m15=!m15;try{localStorage.setItem("quran-15",m15?"1":"0");}catch(e){}renderMushaf();mushafTop();toast(m15?"15 سطرًا كالمصحف المطبوع":"نص متصل");};
-  document.getElementById("mFitBtn").onclick=()=>{mFit=!mFit;try{localStorage.setItem("quran-fit",mFit?"1":"0");}catch(e){}renderMushaf();if(mFit)mushafTop();toast(mFit?"الصفحة كاملة على الشاشة":"خط كبير، مع التمرير");};
+  (document.getElementById("mNumBtn")||{}).onclick=()=>{numLat=!numLat;try{localStorage.setItem("quran-num",numLat?"l":"a");}catch(e){}renderMushaf();toast(numLat?"أرقام الآيات: 1 2 3":"أرقام الآيات: ١ ٢ ٣");};
+  (document.getElementById("m15Btn")||{}).onclick=()=>{m15=!m15;try{localStorage.setItem("quran-15",m15?"1":"0");}catch(e){}renderMushaf();mushafTop();toast(m15?"15 سطرًا كالمصحف المطبوع":"نص متصل");};
+  (document.getElementById("mFitBtn")||{}).onclick=()=>{mFit=!mFit;try{localStorage.setItem("quran-fit",mFit?"1":"0");}catch(e){}renderMushaf();if(mFit)mushafTop();toast(mFit?"الصفحة كاملة على الشاشة":"خط كبير، مع التمرير");};
   const thb=document.getElementById("mThBtn"); if(thb) thb.onclick=()=>{thOn=!thOn;try{localStorage.setItem("quran-th-on",thOn?"1":"0");}catch(e){}renderMushaf();};
   document.getElementById("mPrev").onclick=()=>{goPage(spreadPages()[0]-pgStep());mushafTop();};
   document.getElementById("mNext").onclick=()=>{goPage(spreadPages()[0]+pgStep());mushafTop();};

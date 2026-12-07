@@ -29,7 +29,14 @@ function tkAdd(r,extra){
   const x=normTk(Object.assign({k:"t",n:state.tk.n,c:0},r,extra||{})); if(!x){toast("المقطع غير صحيح");return false;}
   if(state.rv.some(y=>y.k==="t"&&tkKey(y)===tkKey(x))){toast("هذا المقطع في التكرار من قبل");return false;}
   state.tk.n=x.n; state.rv.push(x); save(); render(); toast(tkTitle(x)+" أُضيف للتكرار ("+x.n+" مرة)"); return true;}
-function tkItemHTML(x,i,L){const ks=tkMistKeys(x);const k=tkKey(x);const pct=Math.round(100*x.c/x.n);const done=x.c>=x.n;const ed=tkEditKey===k;
+function tkItemHTML(x,i,L,hero){const ks=tkMistKeys(x);const k=tkKey(x);const pct=Math.round(100*x.c/x.n);const done=x.c>=x.n;const ed=tkEditKey===k;
+  if(hero) return `<div class="tk-hero"><div class="tk-hh"><div class="grow"><span class="tk-kind">تكرار${x.ty==="q"?" · ربع حزب":x.ty==="p"?" · صفحات":""}</span><div class="tk-ht">${esc(tkTitle(x))}</div><div class="meta">${esc(tkSub(x))}</div></div>
+    <div class="rv-ord"><button data-rvup="${i}" ${i===0?"disabled":""} aria-label="إلى الأعلى">▲</button><button data-rvdn="${i}" ${i===L.length-1?"disabled":""} aria-label="إلى الأسفل">▼</button></div></div>
+    ${x.n<=14?`<div class="tk-segs" role="img" aria-label="${x.c} من ${x.n} مرات" style="grid-template-columns:repeat(${x.n},minmax(0,1fr))">${Array.from({length:x.n},(_,j)=>`<span class="${j<x.c?"d":j===x.c?"c":""}">${j<=x.c?j+1:""}</span>`).join("")}</div>`:`<div class="tk-prog"><div class="progress"><i style="width:${pct}%"></i></div><span>${x.c} / ${x.n}</span></div>`}
+    ${ks.length?mistBtnHTML("rt"+k,ks):""}
+    ${ed?tkEditHTML(x):""}
+    <button class="tk-go" data-tkopen="${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4h-4"/></svg>${x.c?"المرّة "+tkOrd(x.c+1):"ابدأ التكرار"}</button>
+    <div class="links"><button class="linkbtn" data-tkedit="${i}">${ed?"إغلاق التعديل":"⚙ تعديل"}</button><button class="linkbtn" data-rvdel="${i}" style="color:var(--red)">✕ إزالة</button></div></div>`;
   return `<div class="item rv tk${done?" rv-done":""}"><div class="top"><div class="num tk-num" aria-hidden="true">↻</div>
     <div class="grow"><div class="name">${esc(tkTitle(x))}</div><div class="meta">${esc(tkSub(x))}</div></div>
     <div class="rv-ord"><button data-rvup="${i}" ${i===0?"disabled":""} aria-label="إلى الأعلى">▲</button><button data-rvdn="${i}" ${i===L.length-1?"disabled":""} aria-label="إلى الأسفل">▼</button></div></div>
@@ -38,6 +45,7 @@ function tkItemHTML(x,i,L){const ks=tkMistKeys(x);const k=tkKey(x);const pct=Mat
     ${ed?tkEditHTML(x):""}
     <div class="links"><button class="linkbtn" data-tkedit="${i}">${ed?"إغلاق التعديل":"⚙ تعديل"}</button><button class="linkbtn" data-rvdel="${i}" style="color:var(--red)">✕ إزالة</button></div>
     <button class="btn rv-chk" data-tkopen="${i}">${done?"✓ أتممت · افتح":x.c?"↻ واصل التكرار":"↻ ابدأ التكرار"}</button></div>`;}
+function tkOrd(n){return ["","الأولى","الثانية","الثالثة","الرابعة","الخامسة","السادسة","السابعة","الثامنة","التاسعة","العاشرة"][n]||("رقم "+n);}
 function surOpts(sel){return SURAHS.map((s,j)=>`<option value="${j+1}" ${j+1===sel?"selected":""}>${j+1}. ${s[0]}</option>`).join("");}
 function tkEditHTML(x){
   return `<div class="editor tk-ed">

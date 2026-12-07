@@ -1,3 +1,5 @@
+let calOpenS=null;
+function calOpen(){return calOpenS===null?window.innerWidth>=700:calOpenS;}
 function renderStats(){
   const el=document.getElementById("v-stats");
   const ids=Object.keys(state.items);
@@ -9,7 +11,7 @@ function renderStats(){
   const days=[];for(let i=13;i>=0;i--){const d=addDays(today(),-i);days.push([d,state.log[d]||0]);}
   const mx=Math.max(1,...days.map(d=>d[1]));
   const wkH=[0,1,2,3,4,5,6].reduce((a,i)=>a+(state.rH[addDays(today(),-i)]||0),0);
-  el.innerHTML=(HUF()?todaySummaryHTML()+tgEditHTML():"")+`<button class="wk-entry" data-go="week"><span><b>الملخّص الأسبوعي</b><span class="meta" style="display:block">ما أنجزته في آخر 7 أيام وما تركّز عليه</span></span><span aria-hidden="true">‹</span></button>`+calendarCard()+(HUF()?surahsCardHTML():"")+habitsCard()+(HUF()?hufTailHTML():`<div class="stats">
+  el.innerHTML=(HUF()?`<div class="hm-grid">${todaySummaryHTML()}<div class="hm-b">${weekStripHTML()}<details class="hm-cal" id="calDet"${calOpen()?" open":""}><summary>التقويم الكامل</summary>${calendarCard()}</details></div></div>`:`<button class="wk-entry" data-go="week"><span><b>الملخّص الأسبوعي</b><span class="meta" style="display:block">ما أنجزته في آخر 7 أيام وما تركّز عليه</span></span><span aria-hidden="true">‹</span></button>`+calendarCard())+(HUF()?surahsCardHTML():"")+habitsCard()+(HUF()?hufTailHTML():`<div class="stats">
       ${HUF()?`<div class="card stat"><div class="v">${fmtH(wkH)}</div><div class="k">حزبًا راجعتها في آخر 7 أيام</div></div>
       <div class="card stat"><div class="v">${state.rv.length}</div><div class="k">في «مراجعتي»</div></div>`:`<div class="card stat"><div class="v">${full}<span style="font-size:18px"> / 114</span></div><div class="k">سورة محفوظة كاملة${part?" + "+part+" جزئيًا":""}</div></div>
       <div class="card stat"><div class="v">${fmtH(ahzab)}<span style="font-size:18px"> / 60</span></div><div class="k">حزبًا محفوظًا (تقريبًا)</div></div>`}
@@ -26,6 +28,7 @@ function renderStats(){
         if(HUF()&&top.length) return mistListHTML(top.map(m=>m.sn+":"+m.a),true);
         return top.length?`<div class="mist" style="color:var(--ink)">${top.map(m=>`<button class="chip" data-openaya="${m.sn}:${m.a}">${SURAHS[m.sn-1][0]} ${m.a} · ${errTxt(m.c)}</button>`).join("")}</div>`:`<p class="meta" style="margin:6px 0 0">لم تسجّل أي خطأ بعد. في المصحف، اضغط على الآية التي أخطأت فيها.</p>`;})()}</div>
     </div>`);
+  {const cd=document.getElementById("calDet");if(cd)cd.ontoggle=()=>{calOpenS=cd.open;};}
   {const sd=document.getElementById("surDet");if(sd)sd.ontoggle=()=>{surOpen=sd.open;};}
   {const a=document.getElementById("focDet");if(a)a.ontoggle=()=>{focOpen=a.open;};const b=document.getElementById("topDet");if(b)b.ontoggle=()=>{const was=topOpen;topOpen=b.open;if(was!==topOpen)renderStats();};}
   document.getElementById("hAdd").onclick=()=>{const v=document.getElementById("hNew").value.trim();if(!v)return;state.habits.push({id:"h"+Date.now().toString(36),n:v.slice(0,40)});save();renderStats();toast("أُضيفت العادة: "+v);};

@@ -12,23 +12,27 @@ function rvToggle(i){const x=state.rv[i];if(!x)return;const t=today();
   else {x.d=t;state.log[t]=(state.log[t]||0)+1;state.rH[t]=(state.rH[t]||0)+rvSize(x);pruneLog();}
   save();render();}
 function rvDaysAgo(x){if(!x.d)return "لم تُراجع بعد";const k=diffDays(today(),x.d);return k===0?"راجعتها اليوم ✓":k===1?"آخر مراجعة: أمس":"آخر مراجعة: قبل "+daysTxt(k);}
+let rvAddOpen=false;
 function renderMyRev(){
   const el=document.getElementById("v-today"); const L=state.rv; const t=today();
   if(!PAGE_IDX&&L.some(x=>x.k==="p"||x.k==="r")){loadQ().then(()=>{if(view==="today")render();}).catch(()=>{});}
   const done=L.filter(x=>x.d===t&&x.k!=="t").length;
+  const heroI=L.findIndex(x=>x.k==="t"&&tkDue(x)&&x.c<x.n);
   el.innerHTML=`<h2 class="page-t">مراجعتي</h2>
     ${L.length?`<p class="meta" style="margin:-6px 0 10px">${L.length===1?"عنصر واحد":L.length===2?"عنصران":L.length<=10?L.length+" عناصر":L.length+" عنصرًا"} · راجعت اليوم ${done} · رتّبها كما تريد بالأسهم</p>`:`<div class="card empty"><p class="meta">أضف ما تريد مراجعته: سورة كاملة أو صفحة. من هنا، أو من المصحف بزرّي «＋ الصفحة» و«＋ السورة».</p></div>`}
-    ${L.map((x,i)=>{if(x.k==="t")return tkDue(x)?tkItemHTML(x,i,L):"";const ks=rvMistKeys(x);const dn=x.d===t;
+    ${L.map((x,i)=>{if(x.k==="t")return tkDue(x)?tkItemHTML(x,i,L,i===heroI):"";const ks=rvMistKeys(x);const dn=x.d===t;
       return `<div class="item rv${dn?" rv-done":""}"><div class="top"><div class="num">${x.k==="p"||x.k==="r"?"ص":unitNum(x)}</div>
         <div class="grow"><div class="name">${rvTitle(x)}</div><div class="meta">${esc(rvSub(x))}</div><div class="meta">${rvDaysAgo(x)}</div></div>
         <div class="rv-ord"><button data-rvup="${i}" ${i===0?"disabled":""} aria-label="إلى الأعلى">▲</button><button data-rvdn="${i}" ${i===L.length-1?"disabled":""} aria-label="إلى الأسفل">▼</button></div></div>
         ${ks.length?mistBtnHTML("r"+x.k+x.n,ks):""}
         <div class="links"><button class="linkbtn" data-rvopen="${i}">📖 افتح في المصحف</button><button class="linkbtn" data-rvdel="${i}" style="color:var(--red)">✕ إزالة</button></div>
         <button class="btn${dn?" ghost":""} rv-chk" data-rvchk="${i}">${dn?"✓ راجعتها اليوم":"راجعتها"}</button></div>`;}).join("")}
-    <div class="card" style="margin-top:14px"><div style="font-weight:600">إضافة</div>
+    ${tkUpcomingHTML()}<details class="rv-addd" id="rvAddD"${rvAddOpen||!L.length?" open":""}><summary class="rv-fab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>مقطع جديد</summary>${tkAddHTML()}
+    <div class="card" style="margin-top:14px"><div style="font-weight:600">إضافة للمراجعة</div>
       <div class="seg-form" style="margin-top:8px"><select id="rvS" style="font:inherit;border:1px solid var(--line);border-radius:10px;padding:6px;background:var(--card);color:var(--ink);flex:1">${unitList().map(u=>`<option value="${u.k}${u.n}">${u.k==="s"?u.n+". "+SURAHS[u.n-1][0]:unitName(u)}</option>`).join("")}</select><button class="btn" id="rvSAdd">＋ أضف</button></div>
-      <div class="seg-form" style="margin-top:8px"><label class="meta">من صفحة <input type="number" id="rvP" min="1" max="604" placeholder="50"></label><label class="meta">إلى صفحة <input type="number" id="rvP2" min="1" max="604" placeholder="اختياري"></label><button class="btn" id="rvPAdd">＋ أضف</button></div></div>${tkUpcomingHTML()}${tkAddHTML()}`;
+      <div class="seg-form" style="margin-top:8px"><label class="meta">من صفحة <input type="number" id="rvP" min="1" max="604" placeholder="50"></label><label class="meta">إلى صفحة <input type="number" id="rvP2" min="1" max="604" placeholder="اختياري"></label><button class="btn" id="rvPAdd">＋ أضف</button></div></div></details>`;
   tkBindAdd(); tkBindEdit();
+  {const d=document.getElementById("rvAddD");d.ontoggle=()=>{rvAddOpen=d.open;if(d.open)d.scrollIntoView({behavior:"smooth",block:"start"});};}
   document.getElementById("rvSAdd").onclick=()=>{const v=document.getElementById("rvS").value;rvAdd(v[0],Number(v.slice(1)));};
   document.getElementById("rvPAdd").onclick=()=>{const p=Math.round(Number(document.getElementById("rvP").value));const v2=document.getElementById("rvP2").value;const q=v2===""?p:Math.round(Number(v2));
     if(!(p>=1&&p<=604)||!(q>=1&&q<=604)){toast("أدخل رقم صفحة بين 1 و604");return;}
@@ -97,13 +101,18 @@ function todaySummaryHTML(){
   state.habits.filter(h=>tgOn(h.id)).forEach(h=>{const ok=(state.hdone[t]||[]).includes(h.id);tasks.push({n:h.n,ok,v:ok?"تمّ":"",act:`data-htog="${esc(h.id)}" data-hd="${t}"`});});
   const okN=tasks.filter(x=>x.ok).length; const pr=tasks.length?okN/tasks.length:1;
   const hijri=(()=>{try{return new Date().toLocaleDateString("ar-u-ca-islamic-umalqura-nu-latn",{weekday:"long",day:"numeric",month:"long"});}catch(e){return "";}})();
-  return `<div class="card daybox-card"><p class="daytitle">${hijri}</p><div class="daybox">
-      <div class="star" role="img" aria-label="أتممت ${okN} من ${tasks.length}"><svg viewBox="0 0 100 100"><defs><clipPath id="starClip"><rect x="0" y="${100-Math.round(pr*100)}" width="100" height="100"/></clipPath>
-        <path id="octa" d="M50 4 L63 18 L82 18 L82 37 L96 50 L82 63 L82 82 L63 82 L50 96 L37 82 L18 82 L18 63 L4 50 L18 37 L18 18 L37 18 Z"/></defs>
-        <use href="#octa" fill="var(--indigo-soft)"/><use href="#octa" fill="var(--gold-leaf)" clip-path="url(#starClip)"/>
-        <use href="#octa" class="st-o" fill="none" stroke="var(--indigo-2)" stroke-width="2"/><rect x="29" y="29" width="42" height="42" fill="none" stroke="var(--indigo-2)" stroke-opacity=".25" transform="rotate(45 50 50)"/></svg>
-        <div class="pct">${okN}/${tasks.length}</div></div>
-      <ul class="tasks">${tasks.map(x=>`<li class="${x.ok?"ok":""}"><button ${x.act}><span class="dot">${x.ok?"✓":""}</span><span class="t">${x.n}</span><span class="v">${x.v}</span></button></li>`).join("")}</ul>
-    </div></div>`;
+  const nx=tasks.find(x=>!x.ok); const R=40,C=2*Math.PI*R;
+  const hero=`<div class="hm-hero"><div class="hm-ring" role="img" aria-label="أتممت ${okN} من ${tasks.length}"><svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="${R}" class="bg"/>${pr>0?`<circle cx="48" cy="48" r="${R}" class="fg" stroke-dasharray="${(pr*C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 48 48)"/>`:""}</svg><div><b>${okN}/${tasks.length}</b><span>أهداف</span></div></div>
+    <div class="hm-txt"><p class="hm-date">${hijri}</p><div class="hm-t">${!tasks.length?"لا أهداف لليوم":nx?"بقي لك اليوم":"أتممت أهداف اليوم"}</div>
+    ${nx?`<div class="hm-s">${esc(nx.n)}${nx.v?" · "+esc(nx.v):""}${tasks.filter(x=>!x.ok).length>1?` ثم ${tasks.filter(x=>!x.ok).length-1} ${tasks.filter(x=>!x.ok).length-1===1?"هدف آخر":"أهداف أخرى"}`:""}</div><button class="hm-go" ${nx.act}>ابدأ: ${esc(nx.n)}</button>`:tasks.length?`<div class="hm-s">بارك الله فيك</div>`:""}</div></div>`;
+  return `<div class="hm-a">`+hero+(tasks.length?`<div class="card hm-list"><ul class="tasks">${tasks.map(x=>`<li class="${x.ok?"ok":""}"><button ${x.act}><span class="dot">${x.ok?`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>`:""}</span><span class="t">${x.n}</span><span class="v">${x.v}</span></button></li>`).join("")}</ul></div>`:"")+tgEditHTML()+`</div>`;
+}
+// the last 7 days: how many ahzab were reviewed each day (the full calendar is below it)
+function weekStripHTML(){const t=today();const D=[];for(let i=6;i>=0;i--){const d=addDays(t,-i);D.push([d,state.rH[d]||0]);}
+  const n=D.filter(x=>x[1]>0).length, sum=D.reduce((a,x)=>a+x[1],0);
+  const wd=d=>["أحد","إثنين","ثلاثاء","أربعاء","خميس","جمعة","سبت"][new Date(d+"T12:00:00").getDay()];
+  return `<div class="card hm-week"><div class="hm-wh"><b>آخر 7 أيام</b><button class="linkbtn sm" data-go="week">الملخّص الأسبوعي ‹</button></div>
+    <div class="hm-days">${D.map(([d,v])=>`<div><span>${wd(d)}</span><i class="${d===t?"now":v?"on":""}">${v?fmtH(v):""}</i></div>`).join("")}</div>
+    <p class="meta hm-wf">${n} ${n===1?"يوم":"أيام"} من 7 · ${fmtH(sum)} ${sum===1?"حزب":"أحزاب"} · الرقم = الأحزاب المراجَعة</p></div>`;
 }
 
