@@ -110,6 +110,7 @@ function tkTopHTML(){const x=tkItem(); if(!x) return "";
     <div class="tk-modes"><div class="seg-ctl" role="group" aria-label="طريقة العرض">${["عرض","أول كلمة","إخفاء"].map((t,i)=>`<button data-mmode="${i}" class="${mMode===i?"on":""}">${t}</button>`).join("")}</div>
       <button class="icon-nav ${tk15?"on":""}" id="tk15Btn" aria-label="${tk15?"أسطر المصحف (اضغط للنص المتصل)":"نص متصل (اضغط لأسطر المصحف)"}" title="${tk15?"أسطر المصحف":"نص متصل"}" style="font:600 12px 'Readex Pro',sans-serif">١٥</button>
       <button class="icon-nav" id="tkLawh" aria-label="اللوح" title="اللوح" style="font-size:15px">📝</button>
+      ${x.s===x.s2?`<button class="icon-nav" id="tkTasmi" aria-label="سمّع المقطع" title="سمّع المقطع" style="font-size:15px">🎙</button>`:""}
       <button class="linkbtn sm" id="tkSettled" style="color:var(--red)">رسخ، أزِله</button></div>
     ${(()=>{const w=tkWeakN(x);return w||tkFocus?`<button class="chip tk-fchip${tkFocus?" on":""}" id="tkFocus">${tkFocus?"↩ المقطع كاملًا":"⚠️ كرّر ما أخطأت فيه فقط ("+ayatTxt(w)+")"}</button>`:"";})()}
     <p class="help" style="margin:2px 0 8px">${segMode()?"اضغط على الآية لتظهر جملة جملة، ومطوّلًا على كلمة لتسجيل خطأ أو متشابه.":mMode===1?"اضغط على الآية لتظهر كاملة. بعد كل مرة تختفي من جديد.":"اضغط على كلمة أو على رقم الآية لتسجيل خطأ أو ربط متشابه."}</p>
@@ -127,6 +128,7 @@ function tkDoneMsg(x,k,pre){return pre+(k?" · يعود للتكرار ("+state.
 function tkBind(){
   const x=tkItem(); if(!x){tkExit();return;}
   document.getElementById("tkBack").onclick=tkExit;
+  {const b=document.getElementById("tkTasmi");if(b)b.onclick=()=>{const x=tkItem();if(!x)return;tsBackTk=tkKey(x);tsOpen(x.s,x.a,x.a2);};}
   document.getElementById("tkLawh").onclick=()=>{tkLw="w";lwKey=null;lwDoc=null;lwUndo=[];lwMarks=new Set();renderMushaf();window.scrollTo(0,0);};
   const st=document.getElementById("tkSettled"); st.onclick=()=>{if(st.dataset.confirm){const t0=tkTitle(x);const k=tkFinish(x);save();tkExit();toast(tkDoneMsg(x,k,t0+" أُزيل من مراجعتي"));}else{st.dataset.confirm="1";st.textContent="أزِله؟ اضغط مرة أخرى";setTimeout(()=>{if(st.isConnected){delete st.dataset.confirm;st.textContent="رسخ، أزِله";}},3000);}};
   const inc=document.getElementById("tkInc"); if(inc) inc.onclick=()=>{const t=today();x.c=Math.min(x.n,x.c+1);x.d=t;state.tkl[t]=(state.tkl[t]||0)+1;
