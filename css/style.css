@@ -869,3 +869,5 @@ input[type=search],input[type=number]{min-height:42px;border-radius:12px}
 .nd-t{font-family:"Qaloon",serif;font-size:23px;line-height:2;margin:6px 0}.nd-prev{font-size:19px;color:var(--muted)}
 .nd-opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.nd-o{padding:12px 8px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:17px;cursor:pointer;min-height:48px}
 .nd-o:disabled{cursor:default}.nd-o.ok{border-color:#1f7a4d;background:rgba(31,122,77,.16);font-weight:700}.nd-o.no{border-color:var(--red);background:rgba(200,50,50,.12)}
+.zt-row{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}.zt-row>.meta{flex:0 0 48px}.zt-row .chips{margin:0;flex:1}
+.zt-k{font-weight:700;margin-top:6px}.zt-g{margin-top:12px}.zt-g .btn{flex:1;min-height:48px}.zt-like{margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}.zt-nx{color:var(--muted);font-size:.85em}
