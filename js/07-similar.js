@@ -65,7 +65,7 @@ function sigItems(sig){return sig.split(",").map(k=>{const [s,a]=k.split(":").ma
 function sugDone(sig){if(state.mdis.includes(sig))return true;const its=sigItems(sig);const g=groupOf(its[0]);return !!g&&its.every(it=>g.items.some(o=>o.s===it.s&&o.a===it.a));}
 let mtTab="g";
 function mtTabsHTML(){const n=k=>k==='dh'?(state.dhu||[]).length:k==='qs'?(state.qs||[]).length:0;
-  return `<div class="mt-tabs" role="tablist">${[["g","الربط"],["dh","الضوابط"],["wk","كتاب واذكروا"],["ss","في السورة نفسها"],["qs","القصص"]].map(([k,t])=>`<button role="tab" class="${mtTab===k?"on":""}" aria-selected="${mtTab===k}" data-mttab="${k}">${t}${n(k)?` <small>${n(k)}</small>`:""}</button>`).join("")}</div>`;}
+  return `<div class="mt-tabs" role="tablist">${[["g","الربط"],["dh","الضوابط"],["wk","كتاب واذكروا"],["nd","الخواتيم"],["ss","في السورة نفسها"],["qs","القصص"]].map(([k,t])=>`<button role="tab" class="${mtTab===k?"on":""}" aria-selected="${mtTab===k}" data-mttab="${k}">${t}${n(k)?` <small>${n(k)}</small>`:""}</button>`).join("")}</div>`;}
 let mutOpenAll=false, sugN=10, surOpen=false, mtSur=0, mtDelAsk=null;
 // order of "my" groups: by mistakes, mushaf order, or the user's own order (array order, moved with ↑ ↓)
 function mtSortKey(){return state.mtSort||"err";}
@@ -89,7 +89,7 @@ function renderMutTab(){
     ${mtTabsHTML()}
     ${state.mutash.length||dg?`<div class="mt-due"><div class="grow"><b>${dg?(dg===1?"واحدة مستحقّة للمراجعة":dg+" مستحقّة للمراجعة"):"لا شيء مستحقّ اليوم"}</b><span>${(()=>{const a=dueGroups().length,b=dhDueIds().length,c=qsDueIds().length;return [a?a+" ربط":"",b?b+" ضابط":"",c?c+" قصّة":""].filter(Boolean).join(" · ")||"راجع كل متشابهاتك متى شئت";})()}</span></div><button class="mt-due-b" data-mqstart="${dg?"due":"all"}">${dg?"اختبرني":"راجع الكل"}</button></div>`:`<div class="card" style="margin-bottom:12px">${`<p class="help" style="margin:0">اربط الآيات المتشابهة لتراجعها معًا: من الاقتراحات أدناه، أو في المصحف بضغطة مطوّلة على كلمة.</p>`}</div>`}
     ${mtTab==="qs"||mtTab==="ss"?"":`<div class="card mt-tools"><label class="meta" for="mtSur">السورة</label><select id="mtSur"><option value="0">كل السور</option>${SURAHS.map((x,i)=>`<option value="${i+1}" ${mtSur===i+1?"selected":""}>${i+1}. ${esc(x[0])}</option>`).join("")}</select>${mtSur?`<button class="linkbtn sm" id="mtSurX">✕ الكل</button>`:""}</div>`}
-    ${mtTab==="dh"?dhSectionHTML():mtTab==="ss"?ssSectionHTML():mtTab==="wk"?wkSectionHTML():mtTab==="qs"?qsSectionHTML():`
+    ${mtTab==="dh"?dhSectionHTML():mtTab==="ss"?ssSectionHTML():mtTab==="wk"?wkSectionHTML():mtTab==="nd"?ndSectionHTML():mtTab==="qs"?qsSectionHTML():`
     ${state.mutash.length?`<div class="section-t">متشابهاتي (${gs.length}${mtSur?" في "+esc(SURAHS[mtSur-1][0]):""})</div>
     <div class="chips mt-sort"><span class="meta">الترتيب:</span><button class="chip ${sk==="err"?"on":""}" data-mtsort="err">الأكثر خطأً</button><button class="chip ${sk==="msh"?"on":""}" data-mtsort="msh">ترتيب المصحف</button><button class="chip ${sk==="mine"?"on":""}" data-mtsort="mine">ترتيبي</button></div>
     ${sk==="mine"?`<p class="help" style="margin:0 0 8px">رتّبها بالأسهم ↑ ↓، وتُراجَع بهذا الترتيب.</p>`:""}
@@ -99,6 +99,7 @@ function renderMutTab(){
     ${sug.length?sug.slice(0,sugN).map(sig=>{const its=sigItems(sig);return groupHTML({items:its,note:""},`${sigCur(sig)?`<div class="meta" style="margin-top:6px">📚 من كتاب المتشابهات</div>`:""}<div class="bar-acts" style="margin-top:8px"><button class="btn sm" data-sgadd="${sig}">سجّل</button><button class="btn ghost sm" data-sgno="${sig}">لا</button></div>`);}).join("")+(sug.length>sugN?`<button class="linkbtn" data-sgmore="1" style="padding:6px 0">المزيد</button>`:""):`<p class="meta">لا اقتراحات أخرى.</p>`}
     <p class="help">المعلَّمة بـ📚 من بيانات متشابهات القرآن للقارئ إدريس العاصم رحمه الله (مقابَلة على ترقيم قالون). الباقي محسوب آليًا من تطابق الكلمات، فقد تفوتها متشابهات تختلف في كلمة، وقد تقترح ما لا يُعدّ متشابهًا؛ فأنت تختار.</p>${mtExportHTML()}`}`;
 
+  {const b=el.querySelector(".mt-tabs .on");if(b){const p=b.parentNode,x=b.getBoundingClientRect(),y=p.getBoundingClientRect();p.scrollLeft+=x.left+x.width/2-y.left-y.width/2;}}
   {const ms=document.getElementById("mtSur");if(ms)ms.onchange=()=>{mtSur=Number(ms.value);mtDelAsk=null;renderList();};}}
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-sgadd],[data-sgno],[data-sgmore],[data-mtall],[data-sugl],#sugMore,[data-mtsort],[data-mtup],[data-mtdn],[data-mtask],[data-mtdel],[data-mtrm],#mtSurX");if(!t)return;const d=t.dataset;
   if(d.mtsort){if(d.mtsort==="mine"&&!state.mtMine){state.mutash=mtSorted(state.mutash);state.mtMine=1;}state.mtSort=d.mtsort;save();renderList();return;}
