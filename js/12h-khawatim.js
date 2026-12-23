@@ -76,7 +76,7 @@ document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest
   else if(d.ndform!==undefined){ndForm=d.ndform||null;ndP=30;}
   else if(d.ndmore)ndN+=30; else if(d.ndpmore)ndP+=30;
   else if(d.ndquiz!==undefined){ndZ=null;if(d.ndquiz==="1")ndStart();}
-  else if(d.ndpick!==undefined){const q=ndZ&&ndZ.Q[ndZ.i];if(!q||q.pick)return;q.pick=q.opts[+d.ndpick];}
+  else if(d.ndpick!==undefined){const q=ndZ&&ndZ.Q[ndZ.i];if(!q||q.pick)return;q.pick=q.opts[+d.ndpick];ztNote(q.o.s,{k:"c",a:q.o.a,i:q.o.i},q.pick===q.ok);}
   else if(d.ndnext&&ndZ)ndZ.i++;
   renderList();});
 document.addEventListener("input",e=>{if(!e.target||e.target.id!=="ndQ")return;ndQ=e.target.value;ndN=30;ndOpen=null;const p=e.target.selectionStart;renderList();const n=document.getElementById("ndQ");if(n){n.focus();try{n.setSelectionRange(p,p);}catch(_){}}});
