@@ -18,7 +18,7 @@ function loadMut(){if(MT||mtLoading)return;mtLoading=fetch("mut.json").then(r=>{
   for(const g of MT){const n=Math.max(...g.map(o=>o[2]-o[1]+1));for(let i=0;i<n;i++)CSETS.push(new Set([...new Set(g.map(o=>o[0]*1000+Math.min(o[1]+i,o[2])))].map(id=>Math.floor(id/1000)+":"+id%1000)));
     for(const r of g)for(let a=r[1];a<=r[2];a++){const id=r[0]*1000+a;let l=MTI.get(id);if(!l){l=[];MTI.set(id,l);}for(const o of g){if(o===r)continue;const oid=o[0]*1000+Math.min(o[1]+a-r[1],o[2]);if(oid!==id&&!l.includes(oid))l.push(oid);}}}
   SUGG=null;if(view==="mushaf")renderMushaf();else if(view==="list")renderList();}).catch(()=>{mtLoading=null;});}
-function curAyat(sn,a){loadMut();return ((MTI&&MTI.get(sn*1000+a))||[]).map(id=>({s:Math.floor(id/1000),a:id%1000,c:1}));}
+function curAyat(sn,a){loadMut();const L=((MTI&&MTI.get(sn*1000+a))||[]).slice();wkAyat(sn,a).forEach(id=>{if(!L.includes(id))L.push(id);});return L.map(id=>({s:Math.floor(id/1000),a:id%1000,c:1}));}
 // curated first, then the computed ones
 function simAll(sn,a){const c=curAyat(sn,a);return c.concat(simAyat(sn,a).filter(x=>!c.some(y=>y.s===x.s&&y.a===x.a)));}
 function sigCur(sig){const S=new Set(sig.split(","));return CSETS.some(c=>[...c].every(x=>S.has(x)));}
@@ -44,6 +44,7 @@ function sugPanelHTML(L){
   const me={s:L.s,a:L.a,w:null}; const g=groupOf(me);
   const shown=sugAll?list:list.slice(0,4);
   return `<div class="sug"><div class="meta" style="color:var(--ink);font-weight:600">آيات تشبهها (${list.length})${list.some(x=>x.c)?` <span style="font-weight:400">· 📚 من كتاب المتشابهات</span>`:""}</div>
+    ${wkPanelHTML(L.s,L.a)}
     ${shown.map(x=>{const lk=g&&g.items.some(o=>o.s===x.s&&o.a===x.a);const loc={s:x.s,a:x.a,w:null};
       return `<div class="sug-it"><div class="grow"><button class="linkbtn sm" data-goloc="${x.s}:${x.a}::">${x.c?"📚 ":""}${esc(SURAHS[x.s-1][0])} ${x.a}</button><div class="mq">${diffHTML(loc,[me],{full:true,noNext:true})}</div></div>${lk?`<span class="meta">✓ مربوطة</span>`:`<button class="btn sm" data-sugl="${x.s}:${x.a}">＋ اربط</button>`}</div>`;}).join("")}
     ${!sugAll&&list.length>4?`<button class="linkbtn sm" id="sugMore">عرض الباقي (${list.length-4})</button>`:""}</div>`;
@@ -64,7 +65,7 @@ function sigItems(sig){return sig.split(",").map(k=>{const [s,a]=k.split(":").ma
 function sugDone(sig){if(state.mdis.includes(sig))return true;const its=sigItems(sig);const g=groupOf(its[0]);return !!g&&its.every(it=>g.items.some(o=>o.s===it.s&&o.a===it.a));}
 let mtTab="g";
 function mtTabsHTML(){const n=k=>k==='dh'?(state.dhu||[]).length:k==='qs'?(state.qs||[]).length:0;
-  return `<div class="mt-tabs" role="tablist">${[["g","الربط"],["dh","الضوابط"],["ss","في السورة نفسها"],["qs","القصص"]].map(([k,t])=>`<button role="tab" class="${mtTab===k?"on":""}" aria-selected="${mtTab===k}" data-mttab="${k}">${t}${n(k)?` <small>${n(k)}</small>`:""}</button>`).join("")}</div>`;}
+  return `<div class="mt-tabs" role="tablist">${[["g","الربط"],["dh","الضوابط"],["wk","كتاب واذكروا"],["ss","في السورة نفسها"],["qs","القصص"]].map(([k,t])=>`<button role="tab" class="${mtTab===k?"on":""}" aria-selected="${mtTab===k}" data-mttab="${k}">${t}${n(k)?` <small>${n(k)}</small>`:""}</button>`).join("")}</div>`;}
 let mutOpenAll=false, sugN=10, surOpen=false, mtSur=0, mtDelAsk=null;
 // order of "my" groups: by mistakes, mushaf order, or the user's own order (array order, moved with ↑ ↓)
 function mtSortKey(){return state.mtSort||"err";}
@@ -88,7 +89,7 @@ function renderMutTab(){
     ${mtTabsHTML()}
     ${state.mutash.length||dg?`<div class="mt-due"><div class="grow"><b>${dg?(dg===1?"واحدة مستحقّة للمراجعة":dg+" مستحقّة للمراجعة"):"لا شيء مستحقّ اليوم"}</b><span>${(()=>{const a=dueGroups().length,b=dhDueIds().length,c=qsDueIds().length;return [a?a+" ربط":"",b?b+" ضابط":"",c?c+" قصّة":""].filter(Boolean).join(" · ")||"راجع كل متشابهاتك متى شئت";})()}</span></div><button class="mt-due-b" data-mqstart="${dg?"due":"all"}">${dg?"اختبرني":"راجع الكل"}</button></div>`:`<div class="card" style="margin-bottom:12px">${`<p class="help" style="margin:0">اربط الآيات المتشابهة لتراجعها معًا: من الاقتراحات أدناه، أو في المصحف بضغطة مطوّلة على كلمة.</p>`}</div>`}
     ${mtTab==="qs"||mtTab==="ss"?"":`<div class="card mt-tools"><label class="meta" for="mtSur">السورة</label><select id="mtSur"><option value="0">كل السور</option>${SURAHS.map((x,i)=>`<option value="${i+1}" ${mtSur===i+1?"selected":""}>${i+1}. ${esc(x[0])}</option>`).join("")}</select>${mtSur?`<button class="linkbtn sm" id="mtSurX">✕ الكل</button>`:""}</div>`}
-    ${mtTab==="dh"?dhSectionHTML():mtTab==="ss"?ssSectionHTML():mtTab==="qs"?qsSectionHTML():`
+    ${mtTab==="dh"?dhSectionHTML():mtTab==="ss"?ssSectionHTML():mtTab==="wk"?wkSectionHTML():mtTab==="qs"?qsSectionHTML():`
     ${state.mutash.length?`<div class="section-t">متشابهاتي (${gs.length}${mtSur?" في "+esc(SURAHS[mtSur-1][0]):""})</div>
     <div class="chips mt-sort"><span class="meta">الترتيب:</span><button class="chip ${sk==="err"?"on":""}" data-mtsort="err">الأكثر خطأً</button><button class="chip ${sk==="msh"?"on":""}" data-mtsort="msh">ترتيب المصحف</button><button class="chip ${sk==="mine"?"on":""}" data-mtsort="mine">ترتيبي</button></div>
     ${sk==="mine"?`<p class="help" style="margin:0 0 8px">رتّبها بالأسهم ↑ ↓، وتُراجَع بهذا الترتيب.</p>`:""}

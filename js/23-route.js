@@ -31,7 +31,7 @@ function rtApply(h){const p=h.replace(/^#\/?/,"").split("/").map(x=>{try{return 
     if(v==="tekrar"){const x=(state.rv||[]).find(x=>x.k==="t"&&tkKey(x)===p[1]);if(x){if(mTk!==p[1])tkOpen(x);return;}setView("today");return;}
     mTk=null;mTkBack=null;
     if(v==="mushaf"&&+p[1]){const n=Math.min(604,Math.max(1,+p[1]));if(n!==mPage){mPage=n;mSel=null;mHi=null;clearRev();}}
-    if(v==="list")mtTab=["dh","ss","qs"].includes(p[1])?p[1]:"g";
+    if(v==="list")mtTab=["dh","ss","qs","wk"].includes(p[1])?p[1]:"g";
     if(v==="adhkar"&&p[1])adhCat=p[1];
     if(v==="mquiz"&&!mq){setView("list");return;}
     if(v==="tests"&&(!tst||!tst.cur)){setView("today");return;}

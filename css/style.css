@@ -863,3 +863,4 @@ input[type=search],input[type=number]{min-height:42px;border-radius:12px}
 }
 @media (min-width:1100px) and (max-width:1340px){.rv-addd:not([open])>summary.rv-fab{inset-inline-end:24px}}
 :root[data-theme="dark"] .hm-hero,:root[data-theme="dark"] .mt-due{border:1px solid var(--line);background:linear-gradient(160deg,#232c63,var(--indigo))}
+.wk-r{margin-bottom:8px;overflow-wrap:anywhere}.wk-q{font-family:"Qaloon",serif;font-size:1.25em;line-height:1.9}.wk-p{margin:8px 0}
