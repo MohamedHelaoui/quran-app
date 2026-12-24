@@ -879,6 +879,7 @@ input[type=search],input[type=number]{min-height:42px;border-radius:12px}
 .ts-box .tsw{border-radius:5px;transition:color .2s,background .2s}
 .ts-box .ts-h{color:transparent;background:var(--line)}
 .ts-box .ts-ok{color:var(--green)}
+.ts-box .ts-hf{color:#7a3fb0;background:#efe4fa}:root[data-theme="dark"] .ts-box .ts-hf{color:#cfa6f5;background:#33204a}
 .ts-box .ts-w{color:var(--red);background:var(--red-soft)}
 .ts-box .ts-o{color:var(--amber);background:var(--amber-soft);text-decoration:underline dotted;text-underline-offset:.35em}
 .ts-stop{flex-wrap:wrap;position:relative;overflow:hidden}.ts-n{font-size:13px;opacity:.9}

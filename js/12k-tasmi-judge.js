@@ -8,6 +8,7 @@ const tjFold=s=>s.replace(/[AIUں]/g,c=>TJ_S[c]).replace(/نب/g,"مب").replace
 const TJ_NEAR=["سصثز","تطد","ضدظ","ذزظ","حهخ","ءعه","قكغ","نم"];
 function tjSub(a,b){if(a===b)return 0;const x=TJ_S[a]||a,y=TJ_S[b]||b;if(x===y)return .15;const va=TJ_V.includes(a),vb=TJ_V.includes(b);if(va&&vb)return .6;if(va!==vb)return 1.6;return TJ_NEAR.some(g=>g.includes(x)&&g.includes(y))?.7:1.1;}
 // ev = the evidence cells of the session; words = [{k, p, forms, riw:[qalun forms, hafs forms]|null}] in order; tokens = token id -> sound
+const TJ_C=(()=>{let m=null;return (a,b)=>{m=m||new Map();const k=a+b;let v=m.get(k);if(v===undefined)m.set(k,v=tjSub(a,b));return v;};})();
 function tjFrames(ev,tokens){
   const ph=[],rows=[];const id={};tokens.forEach((c,i)=>{if(c)id[c]=i;});const bar=id["|"];const V=tokens.length;
   ev.forEach(e=>{e.phonemes.forEach(p=>{if(p.p!=="|"&&id[p.p])ph.push(p);});
@@ -25,15 +26,15 @@ function tjNll(F,str,from,to){const L=[...str].map(c=>F.id[c]);const M=2*L.lengt
 function tjAlign(ph,words){
   const E=[],at=[],st=[];words.forEach((w,i)=>{st.push(E.length);[...w.p].forEach(c=>{E.push(c);at.push(i);});});const N=E.length,T=ph.length;st.push(N);
   const S=N+1,INF=1e9;let c=new Float32Array(S).fill(INF);const op=[];const from=[];
-  const start=new Uint8Array(S);st.forEach(x=>start[x]=1);
+  const cost={};ph.forEach(p=>{if(!cost[p.p])cost[p.p]=Float32Array.from(E,e=>TJ_C(e,p.p));});const start=new Uint8Array(S);st.forEach(x=>start[x]=1);
   const relax=(c,o,f)=>{let best=INF,bs=-1;for(let s=0;s<=N;s++)if(start[s]&&c[s]<best){best=c[s];bs=s;}          // leave a word only at its end
     let any=INF,as=-1;for(let s=0;s<=N;s++)if(c[s]<any){any=c[s];as=s;}
     const j1=best+TJ.jump,j2=any+TJ.jump+1.2;const J=Math.min(j1,j2),js=j1<=j2?bs:as;
     for(let s=0;s<=N;s++){if(start[s]&&s<N&&J<c[s]){c[s]=J;o[s]=3;f[s]=js;}if(s&&c[s-1]+.9<c[s]){c[s]=c[s-1]+.9;o[s]=2;f[s]=s-1;}}};
   c[0]=0;{const o=new Uint8Array(S),f=new Int32Array(S);relax(c,o,f);op.push(o);from.push(f);}
-  for(let t=0;t<T;t++){const p=ph[t].p,n=new Float32Array(S).fill(INF),o=new Uint8Array(S),f=new Int32Array(S);
+  for(let t=0;t<T;t++){const cp=cost[ph[t].p],n=new Float32Array(S).fill(INF),o=new Uint8Array(S),f=new Int32Array(S);
     for(let s=0;s<=N;s++){const i=c[s]+(s===0||s===N?.3:.9);if(i<n[s]){n[s]=i;o[s]=1;f[s]=s;}
-      if(s){const m=c[s-1]+tjSub(E[s-1],p);if(m<n[s]){n[s]=m;o[s]=0;f[s]=s-1;}}}
+      if(s){const m=c[s-1]+cp[s-1];if(m<n[s]){n[s]=m;o[s]=0;f[s]=s-1;}}}
     relax(n,o,f);op.push(o);from.push(f);c=n;}
   let s=0;for(let i=1;i<=N;i++)if(c[i]<c[s])s=i;
   // back: visits = runs over the words, in time order, with the heard sounds of each
@@ -42,11 +43,12 @@ function tjAlign(ph,words){
   for(const [o,e,h] of path){if(o===3){cur=null;continue;}if(o===1){if(cur&&e>st[cur.w]&&e<st[cur.w+1])cur.h.push(h);continue;}
     const w=at[e];if(!cur||cur.w!==w||(o===0&&e<cur.e)){cur={w,h:[],m:0,del:0,e:-1};vis.push(cur);}cur.e=e;if(o===0){cur.h.push(h);cur.m++;}else cur.del++;}
   return vis;}
-// -> {seen:Set of k, bad:[{k,t:"h"|"w"|"o",llr,heard}]}; tail = how many of the last words are not judged yet (still being read)
-function tjJudge(F,words,tail){
-  const out={seen:new Set(),bad:[],dbg:[]};if(!F.ph.length)return out;const vis=tjAlign(F.ph,words);
+// -> {seen, ok: Sets of k, bad:[{k,t:"h"|"w"|"o",llr,heard}]}; t: read as Hafs | another word or vowel | left out.
+// tail, head = how many words at the end (still being read) and at the start of a window are not judged
+function tjJudge(F,words,tail,head){
+  const out={seen:new Set(),bad:[],ok:new Set(),dbg:[]};if(!F.ph.length)return out;const vis=tjAlign(F.ph,words);
   const ok=v=>v.m>=Math.max(1,(v.m+v.del)*.5);const good=vis.filter(ok);if(!good.length)return out;
-  const last=new Map();const end=good[good.length-1];good.forEach((v,i)=>{if(i<good.length-(tail||0)&&!(v===end&&v.w<words.length-1))last.set(v.w,v);out.seen.add(words[v.w].k);});
+  const last=new Map();const end=good[good.length-1];good.forEach((v,i)=>{if(i>=(head||0)&&i<good.length-(tail||0)&&!(v===end&&v.w<words.length-1))last.set(v.w,v);out.seen.add(words[v.w].k);});
   const J=(v)=>{const W=words[v.w];if(W.skip)return null;const i0=v.h[0],i1=v.h[v.h.length-1];const A=F.ph[i0-1],B=F.ph[i1+1];const near=A&&F.ph[i0].start-A.end<40,nb=B&&B.start-F.ph[i1].end<40;
     const fr=near?A.start:Math.max(0,F.ph[i0].start-6),to=nb?B.end+1:F.ph[i1].end+7;const pre=near?A.p:"",post=nb?B.p:"";
     const sc=f=>{let s=pre+f+post;return tjNll(F,s,fr,to);};const min=L=>{let b=[1e9,""];L.forEach(f=>{const x=sc(f);if(x<b[0])b=[x,f];});return b;};
@@ -57,7 +59,7 @@ function tjJudge(F,words,tail){
     if(forms.some(f=>tjFold(f)===fh)||(W.wasl&&W.wasl.some(f=>tjFold(f)===fh.replace(/^[ن]?[aiu]/,""))))return null;
     const [x]=min(forms),l=x-sc(heard);out.dbg.push([W.k,"w",+l.toFixed(1),heard,forms[0]]);
     return l>TJ.word?{k:W.k,t:"w",llr:l,heard}:null;};
-  last.forEach(v=>{const b=J(v);if(b)out.bad.push(b);});
+  last.forEach(v=>{const b=J(v);if(b)out.bad.push(b);else out.ok.add(words[v.w].k);});if(!last.size)return out;
   const hi=Math.max(...last.keys()),lo=Math.min(...last.keys());
   // a word never heard, between two that were: does the sound there really go without it?
   const vs=[...last.values()].sort((x,y)=>x.w-y.w);
@@ -66,7 +68,7 @@ function tjJudge(F,words,tail){
     out.dbg.push([words[mid[0]].k,"o",+l.toFixed(1),mid.length]);if(l>TJ.omit)mid.forEach(w=>out.bad.push({k:words[w].k,t:"o",llr:l}));}
   return out;}
 // the expected words of a Qalun passage, from tasmi/ref.json (R = {"s:a": ayah}), tasmi/map.json and the Qalun text (T = ayat of the surah)
-const TJ_MQ=/^(الم|المص|الر|المر|كهيعص|طه|طسم|طس|يس|ص|حم|عسق|ق|ن)$/;
+const TJ_MQ=/^([اأ]لم|[اأ]لمص|[اأ]لر|[اأ]لمر|كهيعص|طه|طسم|طس|يس|ص|حم|عسق|ق|ن)$/;
 function tjWords(R,map,T,s,a,a2){const o=[],by={};map.m[s-1].forEach((W,h)=>{const y=R[s+":"+(h+1)];let P=null;W.forEach((v,i)=>{const n=Math.abs(v),q=Math.floor(n/1000);if(!v||q<a||q>a2)return;P=P||y.p.split("|");
     const w=n%1000-1,k=q+":"+w,riw=map.r[s+":"+k]||null;if(by[k]){by[k].p+=P[i];by[k].riw=null;by[k].skip=true;return;}
     const x=(T[q-1]||"").split(" ")[w]||"",bare=x.replace(/ٱ/g,"ا").replace(/[^\u0621-\u064a]/g,"").replace(/ـ/g,"");
