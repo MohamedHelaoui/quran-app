@@ -12,7 +12,7 @@ function tsLoad(){
   if(tsEng) return Promise.resolve(tsEng); if(tsLd) return tsLd; tsErr="";tsPct="";
   const J=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(u+" "+r.status);return r.json();});
   tsLd=Promise.all([import(tsU("vendor/tilawa/tilawa.mjs")),J("tasmi/ref.json"),J("tasmi/map.json"),loadQ()]).then(([lib,ref,map])=>{tsLib=lib;tsMap=map.m;tsMapD=map;tsTok=tjTokens(ref);tsRef={};ref.ayahs.forEach(y=>tsRef[y.s+":"+y.a]=y);
-    return lib.createTilawa({reference:ref,telemetry:false,wordVerifier:false,recordEvidence:true,wasmPaths:TS_WASM,
+    return lib.createTilawa({reference:ref,telemetry:false,tier:"lite",wordVerifier:false,recordEvidence:true,wasmPaths:TS_WASM,
       onProgress:p=>{const t=p.stage==="model"?Math.round(100*p.fraction)+"%":"";if(t!==tsPct){tsPct=t;const e=document.getElementById("tsPct");if(e)e.textContent=t;}}});
   }).then(e=>{tsEng=e;tsLd=null;try{localStorage.setItem("quran-ts","1");}catch(_){}if(view==="tasmi")renderTasmi();return e;})
   .catch(e=>{tsLd=null;tsErr=navigator.onLine===false?"لا يوجد اتصال بالإنترنت.":"تعذّر تحميل محرّك التسميع.";console.error("tasmi",e);if(view==="tasmi")renderTasmi();});
