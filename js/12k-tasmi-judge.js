@@ -89,7 +89,8 @@ function tjJudge(F,words,tail,head){
     const own=(i,c)=>{const p=F.ph[i],P=F.ph[i-1],N=F.ph[i+1];let e=1e-7;for(let t=(P?P.end:p.start-3)+1;t<(N?N.start:p.end+3);t++)if(F.rows[t])e=Math.max(e,Math.exp(F.rows[t][F.id[c]]));return e;};
     let one=null;if(l>TJ.vowel)for(const f of forms){if(f.length!==heard.length)continue;const D=v.h.map((i,j)=>[F.ph[i].p,f[j],F.ph[i].conf,i]).filter(d=>tjFold(d[0])!==tjFold(d[1])).map(d=>[...d,own(d[3],d[1])]).filter(d=>TJ_V.includes(d[1])||d[4]<.3);if(D.length===1&&(!one||D[0][4]>one[4]))one=D[0];}
     const vw=one&&!W.riw&&TJ_V.includes(one[0])&&TJ_V.includes(one[1]),sure=one&&(vw?one[2]>=.7&&one[4]<=.1:l>TJ.clear&&one[2]>=.8&&one[4]<.02);
-    if(l<=TJ.word&&!sure&&vw&&one[2]>=.6&&one[4]<=.3)return {k:W.k,t:"m",llr:l,heard,say:tjText(hd)};
+    const pass=vw&&/^[يتنء]u.a.[ai]/.test(W.p)&&one[0]!=="u"&&one[1]!=="u";          // يُبَدَّل and يُبَدِّل: the engine often takes one for the other
+    if(vw&&(pass||l<=TJ.word&&!sure)&&one[2]>=.6&&one[4]<=.3)return {k:W.k,t:"m",llr:l,heard,say:tjText(hd)};
     return l>TJ.word||sure?{k:W.k,t:"w",llr:l,heard,say:tjText(hd)}:null;};
   const txt=v=>v.h.map(i=>F.ph[i].p).join(""),frag=v=>words[v.w].forms.some(f=>tjFold(f).includes(tjFold(txt(v)).replace(/[aiu]$/,"")));
   last.forEach(v=>{let b=J(v);const old=prev.filter(x=>x.w===v.w);if(b&&b.t!=="h"&&frag(v)&&old.some(x=>!J(x)))b=null;          // a repeat that was cut short
@@ -158,6 +159,7 @@ function tjWords(R,map,T,s,a,a2){const o=[],by={};map.m[s-1].forEach((W,h)=>{con
     if(W0.wasl&&!riw)W0.forms.push(...W0.wasl);
     // a stop on ة that is heard as ت, and the ishmam of سيء سيئت, which the engine writes with an u
     if(/ت[aiu]$/.test(P[i])&&W0.forms.some(f=>f.endsWith("ه")))W0.forms.push(P[i].slice(0,-1));
+    if(/ة$/.test(bare)&&W0.forms.some(f=>f.endsWith("ه")))W0.forms.push(...W0.forms.filter(f=>f.endsWith("ه")).map(f=>f.slice(0,-1)+"ت"));
     if(/^سيء/.test(P[i])){const g=f=>f.replace(/^سيء/,"سUء");W0.forms.push(...W0.forms.filter(f=>/^سيء/.test(f)).map(g));if(riw)riw[0].push(...riw[0].map(g));}
     // what the engine cannot hear: the sakin haa of وَهْوَ فَهْيَ, and an eased hamza
     if(riw)W0.same=tjDeaf(riw[0],riw[1]);
