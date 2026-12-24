@@ -64,7 +64,7 @@ function tjHold(F,x0,x1,word,atEnd){let best=[.45,0,""];for(const f of new Set([
 // the start of the word that holds the sound i, to show whole words
 const tjHead=(ph,i)=>{let j=i;while(j>0&&!ph[j-1].bar&&ph[j].start-ph[j-1].end<20&&i-j<8)j--;return i-j<8?j:i;};
 // -> {seen, ok: Sets of k, bad:[{k,t:"h"|"w"|"o"|"r",llr,heard}], ext:[{k,t:"x"|"c",heard}]}; t: read as Hafs | another word or vowel | left out.
-// ext: x = words that are not in the text, said after the word k; c = the word k was said wrong, then put right.
+// ext: x = words that are not in the text, said after the word k; c = the word k was said wrong, or passed over (om), then put right.
 // r = other words were said in its place (say = those words). A c or x note may cover several words (ks).
 // tail, head = how many words at the end (still being read) and at the start of a window are not judged
 function tjJudge(F,words,tail,head){
@@ -92,6 +92,11 @@ function tjJudge(F,words,tail,head){
   // sounds between two heard words that belong to no word of the passage
   for(let i=Math.max(1,head||0);i<good.length-(tail||0);i++){const a=good[i-1],b=good[i],x00=a.h[a.h.length-1]+1;let x0=x00,x1=b.h[0];
     if(b.w>a.w+1&&x1-x0>2){const got=w=>{const k=words[w].k;out.seen.add(k);out.ok.add(k);};for(let w=b.w-1;w>a.w;w--){if(words[w].skip||out.seen.has(words[w].k))break;const n=tjHold(F,x0,x1,words[w],true);if(!n)break;x1-=n;got(w);}for(let w=a.w+1;w<b.w;w++){if(words[w].skip||out.seen.has(words[w].k))break;const n=tjHold(F,x0,x1,words[w],false);if(!n)break;x0+=n;got(w);}}
+    // words passed over the first time, then said after going back
+    if(b.w>a.w+1&&b.w-a.w<7&&x1-x0<2&&!faint(a)&&!faint(b)){const mid=[];for(let w=a.w+1;w<b.w;w++)mid.push(w);const p=F.ph[x0-1],n=F.ph[x1];
+      if(mid.every(w=>!words[w].skip&&!good.slice(0,i).some(v=>v.w===w)&&good.slice(i+1).some(v=>v.w===w&&!faint(v)))&&n.start-p.end<150&&b.m>=words[b.w].p.length*.6){
+        const l=Math.min(...["p","f"].map(z=>tjNll(F,p.p+mid.map(w=>z==="p"?words[w].p:words[w].forms[words[w].forms.length-1]).join("")+n.p,p.start,n.end+1)))-tjNll(F,p.p+n.p,p.start,n.end+1);out.dbg.push([words[mid[0]].k,"oc",+l.toFixed(1),mid.length]);
+        if(l>TJ.omit)out.ext.push({k:words[mid[0]].k,t:"c",llr:l,om:true,ks:mid.map(w=>words[w].k),i0:a.h[0],i1:b.h[b.h.length-1]});}}
     const run=F.ph.slice(x0,x1).filter(p=>!p.g);if(run.length<2||!run.some(p=>TJ_V.includes(p.p)))continue;
     const n=run.length,cf=run.reduce((x,p)=>x+(p.conf||0),0)/n;const near=[a.w-1,a.w,a.w+1,b.w-1,b.w,b.w+1].filter((w,j,L)=>words[w]&&L.indexOf(w)===j);
     if(near.some(w=>words[w].skip))continue;const fit=n<5?Math.min(...near.map(w=>tjFit(run,words[w].p))):tjFit(run,words.slice(Math.max(0,Math.min(a.w,b.w)-6),Math.max(a.w,b.w)+4).map(w=>w.p).join("")),far=n<5?1:tjFit(run,words.map(w=>w.p).join(""));
@@ -100,7 +105,7 @@ function tjJudge(F,words,tail,head){
     if(l>TJ.extra&&cf>.55&&fit>(n<5?.12:.3)&&far>.12)out.ext.push({k:words[a.w].k,t:"x",llr:l,n,i0:x0,i1:x1-1,to:b.w});}
   if(trail)out.ext.push({k:words[end.w].k,t:"x",llr:99,n:trail.run.length,i0:trail.x0,i1:F.ph.length-1,to:-1});
   // one slip of several words is one note
-  out.ext.sort((x,y)=>x.i0-y.i0);{const L=[],ix=new Map(words.map((w,i)=>[w.k,i]));for(const e of out.ext){const p=L[L.length-1];if(p&&e.t==="c"&&e.i0<=p.i1+1&&(p.t==="c"||p.to===ix.get(e.k))){p.i1=Math.max(p.i1,e.i1);p.llr=Math.max(p.llr,e.llr);if(p.t==="c")p.ks.push(e.k);else{p.t="c";p.k=e.k;p.ks=[e.k];}}else{e.ks=[e.k];L.push(e);}}out.ext=L;}
+  out.ext.sort((x,y)=>x.i0-y.i0);{const L=[],ix=new Map(words.map((w,i)=>[w.k,i]));for(const e of out.ext){const p=L[L.length-1];if(p&&!p.om&&!e.om&&e.t==="c"&&e.i0<=p.i1+1&&(p.t==="c"||p.to===ix.get(e.k))){p.i1=Math.max(p.i1,e.i1);p.llr=Math.max(p.llr,e.llr);if(p.t==="c")p.ks.push(e.k);else{p.t="c";p.k=e.k;p.ks=[e.k];}}else{e.ks=e.ks||[e.k];L.push(e);}}out.ext=L;}
   out.ext.forEach(e=>{e.heard=tjText(F.ph.slice(e.t==="x"?tjHead(F.ph,e.i0):e.i0,e.i1+1).filter(p=>!p.g));});
   const hi=Math.max(...last.keys()),lo=Math.min(...last.keys());
   // a word never heard, between two that were: does the sound there really go without it?

@@ -43,7 +43,7 @@ function tsSaveDiag(){const name=`tasmi-${ts.r.s}-${ts.r.a}-${ts.r.a2}.json`;con
   if(sh)navigator.share({files:[file]}).catch(e=>{if(!e||e.name!=="AbortError")dl();});else dl();}
 // neighbouring words left out are one note
 function tsNotes(){const o=[];[...ts.bad.keys()].sort((a,b)=>ts.idx.get(a)-ts.idx.get(b)).forEach(k=>{const t=ts.bad.get(k),p=o[o.length-1];if((t==="o"||t==="r")&&p&&p.t===t&&(ts.say&&ts.say.get(k)||"")===(p.say||"")&&ts.idx.get(k)===ts.idx.get(p.ks[p.ks.length-1])+1)p.ks.push(k);else o.push({id:k,t,ks:[k],say:ts.say&&ts.say.get(k)||""});});
-  ts.ext.forEach(x=>o.push({id:x.t+x.k,t:x.t,ks:x.ks||[x.k],say:x.heard}));return o.sort((a,b)=>ts.idx.get(a.ks[0])-ts.idx.get(b.ks[0]));}
+  ts.ext.forEach(x=>o.push({id:x.t+x.k,t:x.t,ks:x.ks||[x.k],say:x.heard,om:x.om}));return o.sort((a,b)=>ts.idx.get(a.ks[0])-ts.idx.get(b.ks[0]));}
 function tsStart(){
   const r=tsR;if(!tsEng||!r)return;let prep;try{prep=tsLib.prepareMicrophone();}catch(e){tsMicErr(e);return;}   // inside the tap (iPhone/iPad)
   const words=tjWords(tsRef,tsMapD,Q.t[r.s-1],r.s,r.a,r.a2);const seq=words.map(w=>w.k);const T=ts={words,jt:0,r:{...r},st:"wait",seq,idx:new Map(seq.map((k,i)=>[k,i])),seen:new Set(),bad:new Map(),ext:[],at:[],pos:-1,pf:-1,evn:0,tm:0,peek:-1,lv:0,mic:null,ses:null,log:new Set()};
@@ -74,7 +74,7 @@ function tsResHTML(){const L=tsNotes().map(b=>[b.id,b]);const N={h:"قرأتها
   return `<div class="card ts-res"><b>${!heard?"لم أتعرّف على تلاوتك":L.length?"مواضع تحتاج إلى مراجعة: "+L.length:"لم ألاحظ خطأً"}</b>
     <p class="help" style="margin:4px 0 0">${!heard?"قرّب الجهاز واقرأ بصوت واضح من بداية المقطع.":"سُمع "+heard+" من "+ts.seq.length+" كلمة. راجع كل ملاحظة بنفسك، فقد يخطئ التطبيق."}</p>
     ${L.map(([id,b])=>{const [a,w]=b.ks[0].split(":").map(Number);const W=ayaParts(Q.t[ts.r.s-1][a-1]).words;const same=b.ks.filter(k=>+k.split(":")[0]===a).map(k=>+k.split(":")[1]);const e=Math.max(...same);
-      return `<div class="ts-it"><div class="grow"><span class="meta">آية ${a} · ${N[b.t]}${b.ks.length>1?" ("+b.ks.length+" كلمات)":""}</span><div class="ts-q">${W.slice(Math.max(0,w-2),w).map(esc).join(" ")} ${b.t==="x"?`${esc(W[w])} <mark class="ts-xm">＋ زيادة</mark>`:`<mark>${W.slice(w,Math.min(e+1,w+8)).map(esc).join(" ")}${e+1>w+8?" …":""}</mark>`} ${W.slice(e+1,e+3).map(esc).join(" ")}</div>${b.say?`<div class="ts-say"><span class="meta">سمعتُ:</span> ${esc(b.say)}</div>`:""}</div>
+      return `<div class="ts-it"><div class="grow"><span class="meta">آية ${a} · ${b.om?"تركتَها ثم رجعتَ إليها":N[b.t]}${b.ks.length>1?" ("+b.ks.length+" كلمات)":""}</span><div class="ts-q">${W.slice(Math.max(0,w-2),w).map(esc).join(" ")} ${b.t==="x"?`${esc(W[w])} <mark class="ts-xm">＋ زيادة</mark>`:`<mark>${W.slice(w,Math.min(e+1,w+8)).map(esc).join(" ")}${e+1>w+8?" …":""}</mark>`} ${W.slice(e+1,e+3).map(esc).join(" ")}</div>${b.say?`<div class="ts-say"><span class="meta">سمعتُ:</span> ${esc(b.say)}</div>`:""}</div>
         ${ts.log.has(id)?`<span class="meta">✓ سُجّل</span>`:`<div class="ts-acts"><button class="btn sm" data-tslog="${esc(id)}">سجّله</button><button class="btn ghost sm" data-tsno="${esc(id)}">ليس خطأ</button></div>`}</div>`;}).join("")}
     ${ts.ev&&ts.ev.length?`<div class="ts-dg"><button class="linkbtn sm" id="tsDg">ملف التشخيص</button><span class="meta">لتحسين الدقة: فيه الحروف التي سُمعت والحكم عليها، دون صوتك.</span></div>`:""}
   </div>`;}
