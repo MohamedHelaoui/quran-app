@@ -52,11 +52,12 @@ function tjJudge(F,words,tail,head){
   const J=(v)=>{const W=words[v.w];if(W.skip)return null;const i0=v.h[0],i1=v.h[v.h.length-1];const A=F.ph[i0-1],B=F.ph[i1+1];const near=A&&F.ph[i0].start-A.end<40,nb=B&&B.start-F.ph[i1].end<40;
     const fr=near?A.start:Math.max(0,F.ph[i0].start-6),to=nb?B.end+1:F.ph[i1].end+7;const pre=near?A.p:"",post=nb?B.p:"";
     const sc=f=>{let s=pre+f+post;return tjNll(F,s,fr,to);};// a case vowel that was said has to be the right one: the forms of a stop count only when no vowel was heard at the end
-    const said=/[aiu]$/.test(v.h.map(i=>F.ph[i].p).join(""));const min=L0=>{const full=said?L0.filter(f=>/[aiuAIUں]$/.test(f)):[];const L=full.length?full:L0;let b=[1e9,""];L.forEach(f=>{const x=sc(f);if(x<b[0])b=[x,f];});return b;};
+    const said=/[aiu]$/.test(v.h.map(i=>F.ph[i].p).join(""));const min=L0=>{const L=said?L0.filter((f,i)=>!i||!L0.some(g=>g.length===f.length+1&&g.startsWith(f)&&/[aiu]$/.test(g))):L0;let b=[1e9,""];L.forEach(f=>{const x=sc(f);if(x<b[0])b=[x,f];});return b;};
     const heard=v.h.map(i=>F.ph[i].p).join("");
     if(W.riw){const [q,qf]=min(W.riw[0]),[h,hf]=min(W.riw[1]);if(qf!==hf){const l=q-h;out.dbg.push([W.k,"riw",+l.toFixed(1),heard,hf]);if(l>TJ.hafs&&!W.same)return {k:W.k,t:"h",llr:l,heard};}
       else out.dbg.push([W.k,"riw=",0,heard]);}
     const forms=W.riw?[...W.riw[0],...W.riw[1],...(W.wasl||[])]:W.forms;const fh=tjFold(heard);
+    if(forms.some(f=>/[aiu][نں]$/.test(f)&&tjFold(f.slice(0,-1))===fh))return null;      // tanween merged into the next word
     if(forms.some(f=>tjFold(f)===fh)||(W.wasl&&W.wasl.some(f=>tjFold(f)===fh.replace(/^[ن]?[aiu]/,""))))return null;
     const [x]=min(forms),l=x-sc(heard);out.dbg.push([W.k,"w",+l.toFixed(1),heard,forms[0]]);
     return l>TJ.word?{k:W.k,t:"w",llr:l,heard}:null;};
