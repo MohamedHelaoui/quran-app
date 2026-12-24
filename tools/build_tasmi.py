@@ -4,7 +4,7 @@ The recitation engine (@tilawa/core, MIT) follows a Hafs reference made of phone
 wherever the KFGQPC Qalun text differs from Hafs, the word gets the Qalun pronunciation (the Hafs one stays accepted),
 and the plural meem also accepts silah (the two ways of Qalun).
 map.json gives, for every word of the reference, its place in qaloon.json; a negative number = the two riwayat differ there,
-so the engine's opinion on that word's pronunciation is not shown (only that it was left out).
+so the engine's own opinion on that word is not used; "r" gives for those words [Qalun forms, Hafs forms] for js/12k-tasmi-judge.js.
 usage: python3 tools/build_tasmi.py PATH/TO/@tilawa/core/assets/ref-v3.json"""
 import json, re, difflib, os, sys
 src = os.path.abspath(sys.argv[1]); here = os.path.dirname(os.path.abspath(__file__))
@@ -78,6 +78,7 @@ def phon(w):
     return fin(j), fin(p), fin(full)
 H = {}
 for y in ref["ayahs"]: H.setdefault(y["s"], []).append(y)
+riw = {}
 out = {}; st = {"differ": 0, "patched": 0, "meem": 0, "nomap": 0}; chk = [0, 0]; bad = []
 add = lambda L, *f: [L.append(x) for x in f if x and x not in L]
 for s in range(1, 115):
@@ -106,6 +107,10 @@ for s in range(1, 115):
             st["differ"] += 1
             if pair[n][1]:
                 j, p, full = phon(qt); st["patched"] += 1
+                hf = list(dict.fromkeys([y["p"].split("|")[i], *wq, *iso])); qf = list(dict.fromkeys([j, p, full]))
+                if full.startswith("ءaء"): qf += [x.replace("ءaء", "ءAء", 1) for x in qf]
+                hf = [x for x in hf if x not in qf]
+                if hf: riw["%d:%d:%d" % (s, qa, qw)] = [qf, hf]
                 new[(id(y), i)] = j; add(wq, p); add(iso, p, full, j)
                 if j.startswith("ءa") and "ءaء" in j: add(iso, j.replace("ءaء", "ءAء", 1), p.replace("ءaء", "ءAء", 1))   # two hamzas with a long vowel between
         else:
@@ -130,5 +135,5 @@ for s in range(1, 115):
     out[s] = m
 os.makedirs("tasmi", exist_ok=True)
 D = lambda f, x: json.dump(x, open(f, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
-D("tasmi/ref.json", ref); D("tasmi/map.json", {"v": 1, "m": [out[s] for s in range(1, 115)]})
+D("tasmi/ref.json", ref); D("tasmi/map.json", {"v": 2, "m": [out[s] for s in range(1, 115)], "r": riw})
 print(st, "phonemizer agrees on %d/%d unchanged words" % tuple(chk)); print(*bad[:45], sep="\n")

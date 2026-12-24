@@ -1,0 +1,68 @@
+// ---- The judge of «التسميع»: compares what the engine heard, sound by sound, with the Qalun text ----
+// The engine's own memorization rules forgive most small slips. Here the heard sounds are aligned with the expected words
+// (the reciter may go back and repeat, or jump ahead), and each word that sounds different is weighed on the sound itself:
+// how much better the heard form explains the audio than the written one (nats). Words that differ in Hafs are weighed Qalun against Hafs.
+const TJ={hafs:4,word:5,jump:3.2};
+const TJ_V="aiuAIU",TJ_S={A:"a",I:"i",U:"u","ں":"ن"};
+const tjFold=s=>s.replace(/[AIUں]/g,c=>TJ_S[c]).replace(/نب/g,"مب").replace(/(.)\1/g,"$1");
+const TJ_NEAR=["سصثز","تطد","ضدظ","ذزظ","حهخ","ءعه","قكغ","نم"];
+function tjSub(a,b){if(a===b)return 0;const x=TJ_S[a]||a,y=TJ_S[b]||b;if(x===y)return .15;const va=TJ_V.includes(a),vb=TJ_V.includes(b);if(va&&vb)return .6;if(va!==vb)return 1.6;return TJ_NEAR.some(g=>g.includes(x)&&g.includes(y))?.7:1.1;}
+// ev = the evidence cells of the session; words = [{k, p, forms, riw:[qalun forms, hafs forms]|null}] in order; tokens = token id -> sound
+function tjFrames(ev,tokens){
+  const ph=[],rows=[];const id={};tokens.forEach((c,i)=>{if(c)id[c]=i;});const bar=id["|"];const V=tokens.length;
+  ev.forEach(e=>{e.phonemes.forEach(p=>{if(p.p!=="|"&&id[p.p])ph.push(p);});
+    const P=e.posteriors;if(P)for(let r=0;r<P.nFrames;r++){const m=new Float32Array(V);let sum=0,n=0;for(let j=0;j<P.k;j++){const i=P.ids[r*P.k+j],q=P.probs[r*P.k+j];if(!(q>0))continue;m[i===bar?0:i]+=q;sum+=q;n++;}
+      const fl=Math.max(1e-7,Math.max(0,1-sum)/Math.max(1,V-n));for(let i=0;i<V;i++)m[i]=Math.log(Math.max(m[i],fl));rows[P.startFrame+r]=m;}});
+  return {ph,rows,id};}
+function tjNll(F,str,from,to){const L=[...str].map(c=>F.id[c]);const M=2*L.length+1,lab=j=>j&1?L[j>>1]:0;let a=new Float64Array(M).fill(-1e9);let first=true;
+  const add=(x,y)=>{const m=Math.max(x,y);return m<-1e8?m:m+Math.log1p(Math.exp(-Math.abs(x-y)));};
+  for(let t=Math.max(0,from);t<to;t++){const R=F.rows[t];if(!R)continue;const b=new Float64Array(M).fill(-1e9);
+    if(first){b[0]=R[0];if(M>1)b[1]=R[lab(1)];first=false;}
+    else for(let j=0;j<M;j++){let v=a[j];if(j)v=add(v,a[j-1]);if(j>1&&(j&1)&&lab(j)!==lab(j-2))v=add(v,a[j-2]);b[j]=v<-1e8?-1e9:v+R[lab(j)];}
+    a=b;}
+  return -(M>1?add(a[M-1],a[M-2]):a[0]);}
+// where in the passage each heard sound falls: Viterbi over the expected sounds, with jumps to the start of any word
+function tjAlign(ph,words){
+  const E=[],at=[],st=[];words.forEach((w,i)=>{st.push(E.length);[...w.p].forEach(c=>{E.push(c);at.push(i);});});const N=E.length,T=ph.length;st.push(N);
+  const S=N+1,INF=1e9;let c=new Float32Array(S).fill(INF);const op=[];const from=[];
+  const start=new Uint8Array(S);st.forEach(x=>start[x]=1);
+  const relax=(c,o,f)=>{let best=INF,bs=-1;for(let s=0;s<=N;s++)if(start[s]&&c[s]<best){best=c[s];bs=s;}          // leave a word only at its end
+    let any=INF,as=-1;for(let s=0;s<=N;s++)if(c[s]<any){any=c[s];as=s;}
+    const j1=best+TJ.jump,j2=any+TJ.jump+1.2;const J=Math.min(j1,j2),js=j1<=j2?bs:as;
+    for(let s=0;s<=N;s++){if(start[s]&&s<N&&J<c[s]){c[s]=J;o[s]=3;f[s]=js;}if(s&&c[s-1]+.9<c[s]){c[s]=c[s-1]+.9;o[s]=2;f[s]=s-1;}}};
+  c[0]=0;{const o=new Uint8Array(S),f=new Int32Array(S);relax(c,o,f);op.push(o);from.push(f);}
+  for(let t=0;t<T;t++){const p=ph[t].p,n=new Float32Array(S).fill(INF),o=new Uint8Array(S),f=new Int32Array(S);
+    for(let s=0;s<=N;s++){const i=c[s]+(s===0||s===N?.3:.9);if(i<n[s]){n[s]=i;o[s]=1;f[s]=s;}
+      if(s){const m=c[s-1]+tjSub(E[s-1],p);if(m<n[s]){n[s]=m;o[s]=0;f[s]=s-1;}}}
+    relax(n,o,f);op.push(o);from.push(f);c=n;}
+  let s=0;for(let i=1;i<=N;i++)if(c[i]<c[s])s=i;
+  // back: visits = runs over the words, in time order, with the heard sounds of each
+  const path=[];let t=T;while(t>0||(s>0&&op[t][s]!==0&&from[t][s]!==s)){const o=op[t][s],f=from[t][s];if(o===0&&t>0){path.push([0,s-1,t-1]);s=f;t--;}else if(o===1&&t>0){path.push([1,s,t-1]);t--;}else if(o===2){path.push([2,s-1,-1]);s=f;}else if(o===3){path.push([3,s,-1]);s=f;}else break;}
+  path.reverse();const vis=[];let cur=null;
+  for(const [o,e,h] of path){if(o===3){cur=null;continue;}if(o===1){if(cur&&e>st[cur.w]&&e<st[cur.w+1])cur.h.push(h);continue;}
+    const w=at[e];if(!cur||cur.w!==w||(o===0&&e<cur.e)){cur={w,h:[],m:0,del:0,e:-1};vis.push(cur);}cur.e=e;if(o===0){cur.h.push(h);cur.m++;}else cur.del++;}
+  return vis;}
+// -> {seen:Set of k, bad:[{k,t:"h"|"w"|"o",llr,heard}]}; tail = how many of the last words are not judged yet (still being read)
+function tjJudge(F,words,tail){
+  const out={seen:new Set(),bad:[],dbg:[]};if(!F.ph.length)return out;const vis=tjAlign(F.ph,words);
+  const ok=v=>v.m>=Math.max(1,(v.m+v.del)*.5);const good=vis.filter(ok);if(!good.length)return out;
+  const last=new Map();good.forEach((v,i)=>{if(i<good.length-(tail||0))last.set(v.w,v);out.seen.add(words[v.w].k);});
+  const J=(v)=>{const W=words[v.w];const i0=v.h[0],i1=v.h[v.h.length-1];const A=F.ph[i0-1],B=F.ph[i1+1];const near=A&&F.ph[i0].start-A.end<40,nb=B&&B.start-F.ph[i1].end<40;
+    const fr=near?A.start:Math.max(0,F.ph[i0].start-6),to=nb?B.end+1:F.ph[i1].end+7;const pre=near?A.p:"",post=nb?B.p:"";
+    const sc=f=>{let s=pre+f+post;return tjNll(F,s,fr,to);};const min=L=>{let b=[1e9,""];L.forEach(f=>{const x=sc(f);if(x<b[0])b=[x,f];});return b;};
+    const heard=v.h.map(i=>F.ph[i].p).join("");
+    if(W.riw){const [q,qf]=min(W.riw[0]),[h,hf]=min(W.riw[1]);if(tjFold(qf)!==tjFold(hf)||qf.length!==hf.length){const l=q-h;out.dbg.push([W.k,"riw",+l.toFixed(1),heard]);if(l>TJ.hafs)return {k:W.k,t:"h",llr:l,heard};}
+      else out.dbg.push([W.k,"riw=",0,heard]);}
+    const forms=W.riw?[...W.riw[0],...W.riw[1]]:W.forms;const fh=tjFold(heard);
+    if(forms.some(f=>tjFold(f)===fh))return null;
+    const [x]=min(forms),l=x-sc(heard);out.dbg.push([W.k,"w",+l.toFixed(1),heard,forms[0]]);
+    return l>TJ.word?{k:W.k,t:"w",llr:l,heard}:null;};
+  last.forEach(v=>{const b=J(v);if(b)out.bad.push(b);});
+  const hi=Math.max(...last.keys()),lo=Math.min(...last.keys());
+  for(let w=lo+1;w<hi;w++)if(!out.seen.has(words[w].k))out.bad.push({k:words[w].k,t:"o",llr:9});
+  return out;}
+// the expected words of a Qalun passage, from tasmi/ref.json (R = {"s:a": ayah}) and tasmi/map.json
+function tjWords(R,map,s,a,a2){const o=[],by={};map.m[s-1].forEach((W,h)=>{const y=R[s+":"+(h+1)];let P=null;W.forEach((v,i)=>{const n=Math.abs(v),q=Math.floor(n/1000);if(!v||q<a||q>a2)return;P=P||y.p.split("|");
+    const k=q+":"+(n%1000-1),riw=map.r[s+":"+k]||null;if(by[k]){by[k].p+=P[i];by[k].riw=null;by[k].forms=[by[k].p];by[k].join=1;return;}
+    o.push(by[k]={k,p:P[i],riw,diff:v<0,forms:[...new Set([P[i],...y.waqf[i],...y.iso[i]])]});});});return o;}
+function tjTokens(ref){const t=[];ref.inventory.vocab.forEach(v=>t[v.id]=v.char);return t;}
