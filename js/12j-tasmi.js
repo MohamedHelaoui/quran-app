@@ -4,7 +4,7 @@
 // The voice never leaves the device. Nothing enters the mistakes unless the user presses «سجّله».
 const TS_WASM="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/";
 let tsEng=null, tsLib=null, tsMap=null, tsMapD=null, tsRef=null, tsTok=null, tsLd=null, tsPct="", tsErr="", tsR=null, tsHide=(()=>{try{return localStorage.getItem("quran-tshide")!=="0";}catch(e){return true;}})();
-// the run: st = "wait" (opening the microphone) | "rec" | "end" (last words) | "done"; seen = words heard; bad = word -> "h" (read as Hafs) | "w" (sounds different) | "o" (left out) | "r" (other words in its place)
+// the run: st = "wait" (opening the microphone) | "rec" | "end" (last words) | "done"; seen = words heard; bad = word -> "h" (read as Hafs) | "w" (sounds different) | "o" (left out) | "r" (other words in its place) | "m" (maybe another vowel)
 let ts=null, tsBackTk=null, tsLock=null;
 function tsReadyBefore(){try{return localStorage.getItem("quran-ts")==="1";}catch(e){return false;}}
 const tsU=p=>new URL(p,document.baseURI).href;
@@ -61,7 +61,7 @@ function tsStop(quiet){const T=ts;tsWake(false);if(!T||T.st==="end"||T.st==="don
 function tsWake(on){try{if(on&&navigator.wakeLock)navigator.wakeLock.request("screen").then(l=>{if(ts&&ts.st==="rec")tsLock=l;else l.release();}).catch(()=>{});else if(!on&&tsLock){tsLock.release().catch(()=>{});tsLock=null;}}catch(e){}}
 function tsBadAt(){return ts?ts.bad:new Map();}
 function tsCls(k,B){const t=B.get(k);const i=ts.idx.get(k);const x=(ts.ext.some(y=>y.t==="x"&&y.k===k)?" ts-x":"")+(ts.ext.some(y=>y.t==="c"&&(y.ks||[y.k]).includes(k))?" ts-c":"");return tsCls0(k,t,i)+x;}
-function tsCls0(k,t,i){if(t)return t==="o"?"ts-o":t==="h"?"ts-hf":"ts-w";if(ts.seen.has(k))return "ts-ok";return tsHide&&ts.st!=="done"&&i>Math.max(ts.peek,ts.pos)?"ts-h":"";}
+function tsCls0(k,t,i){if(t)return t==="o"?"ts-o":t==="h"?"ts-hf":t==="m"?"ts-c":"ts-w";if(ts.seen.has(k))return "ts-ok";return tsHide&&ts.st!=="done"&&i>Math.max(ts.peek,ts.pos)?"ts-h":"";}
 function tsTextHTML(){const r=ts?ts.r:tsR;const B=tsBadAt();let h="";
   for(let a=r.a;a<=r.a2;a++){const {words,num}=ayaParts(Q.t[r.s-1][a-1]);h+=words.map((x,w)=>`<span class="tsw ${ts&&ts.idx.has(a+":"+w)?tsCls(a+":"+w,B):""}" data-ts="${a}:${w}">${esc(x)}</span>`).join(" ")+`<span class="anum">${esc(num)}</span> `;}
   return `<div class="mushaf m-box ts-box"><div class="m-text">${h}</div></div>`;}
@@ -69,7 +69,7 @@ function tsPaint(){if(!ts||view!=="tasmi")return;const B=tsBadAt();document.quer
   const n=document.getElementById("tsN");if(n)n.textContent=tsCount();
   const cur=ts.seq[ts.pos];if(cur&&ts.st==="rec"){const el=document.querySelector(`#v-tasmi [data-ts="${cur}"]`);if(el){const y=el.getBoundingClientRect();if(y.bottom>window.innerHeight*.68||y.top<60)window.scrollBy({top:y.top-window.innerHeight*.35,behavior:"smooth"});}}}
 function tsCount(){const n=tsNotes().length;return ts.seen.size+" من "+ts.seq.length+" كلمة"+(n?" · ملاحظات: "+n:"");}
-function tsResHTML(){const L=tsNotes().map(b=>[b.id,b]);const N={h:"قرأتها برواية حفص",w:"سمعتها مختلفة",o:"متروكة",r:"قرأتَ غيرها",x:"زيادة ليست في الآية",c:"أخطأتَ ثم صحّحت"};
+function tsResHTML(){const L=tsNotes().map(b=>[b.id,b]);const N={h:"قرأتها برواية حفص",w:"سمعتها مختلفة",m:"ربما قرأتَها بحركة أخرى",o:"متروكة",r:"قرأتَ غيرها",x:"زيادة ليست في الآية",c:"أخطأتَ ثم صحّحت"};
   const heard=ts.seen.size;
   return `<div class="card ts-res"><b>${!heard?"لم أتعرّف على تلاوتك":L.length?"مواضع تحتاج إلى مراجعة: "+L.length:"لم ألاحظ خطأً"}</b>
     <p class="help" style="margin:4px 0 0">${!heard?"قرّب الجهاز واقرأ بصوت واضح من بداية المقطع.":"سُمع "+heard+" من "+ts.seq.length+" كلمة. راجع كل ملاحظة بنفسك، فقد يخطئ التطبيق."}</p>

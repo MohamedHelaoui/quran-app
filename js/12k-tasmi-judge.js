@@ -2,7 +2,7 @@
 // The engine's own memorization rules forgive most small slips. Here the heard sounds are aligned with the expected words
 // (the reciter may go back and repeat, or jump ahead), and each word that sounds different is weighed on the sound itself:
 // how much better the heard form explains the audio than the written one (nats). Words that differ in Hafs are weighed Qalun against Hafs.
-const TJ={hafs:8,word:6,omit:9,jump:3.2,extra:14,fix:6,again:25,clear:4.5};
+const TJ={hafs:8,word:6,omit:9,jump:3.2,extra:14,fix:6,again:25,clear:4.5,vowel:3};
 const TJ_V="aiuAIU",TJ_S={A:"a",I:"i",U:"u","ں":"ن"};
 const tjFold=s=>s.replace(/[AIUں]/g,c=>TJ_S[c]).replace(/نب/g,"مب").replace(/(.)\1/g,"$1");
 const TJ_NEAR=["سصثز","تطد","ضدظ","ذزظ","حهخ","ءعه","قكغ","نم"];
@@ -63,9 +63,9 @@ function tjHold(F,x0,x1,word,atEnd){let best=[.45,0,""];for(const f of new Set([
   const q=z=>tjNll(F,(pre?pre.p:"")+z+(post?post.p:""),fr,to);return q(f)-q(tjStr(F.ph.slice(i0,i1)))<=TJ.word?n:0;}
 // the start of the word that holds the sound i, to show whole words
 const tjHead=(ph,i)=>{let j=i;while(j>0&&!ph[j-1].bar&&ph[j].start-ph[j-1].end<20&&i-j<8)j--;return i-j<8?j:i;};
-// -> {seen, ok: Sets of k, bad:[{k,t:"h"|"w"|"o"|"r",llr,heard}], ext:[{k,t:"x"|"c",heard}]}; t: read as Hafs | another word or vowel | left out.
+// -> {seen, ok: Sets of k, bad:[{k,t:"h"|"w"|"o"|"r"|"m",llr,heard}], ext:[{k,t:"x"|"c",heard}]}; t: read as Hafs | another word or vowel | left out.
 // ext: x = words that are not in the text, said after the word k; c = the word k was said wrong, or passed over (om), then put right.
-// r = other words were said in its place (say = those words). A c or x note may cover several words (ks).
+// r = other words were said in its place (say = those words). m = maybe another vowel. A c or x note may cover several words (ks).
 // tail, head = how many words at the end (still being read) and at the start of a window are not judged
 function tjJudge(F,words,tail,head){
   const out={seen:new Set(),bad:[],ok:new Set(),ext:[],dbg:[]};if(!F.ph.length)return out;const vis=tjAlign(F.ph,words);
@@ -84,14 +84,18 @@ function tjJudge(F,words,tail,head){
     if(forms.some(f=>/[aiu][نں]$/.test(f)&&tjFold(f.slice(0,-1))===fh))return null;      // tanween merged into the next word
     if(forms.some(f=>tjFold(f)===fh)||(W.wasl&&W.wasl.some(f=>tjFold(f)===fh.replace(/^[ن]?[aiu]/,""))))return null;
     const [x]=min(forms),l=x-sc(heard);const hd=v.h.map(i=>F.ph[i]);out.dbg.push([W.k,"w",+l.toFixed(1),heard,forms[0]]);
-    // one sound clearly said in place of another: the written one left no trace
-    const sure=()=>l>TJ.clear&&forms.filter(f=>f.length===heard.length).some(f=>{const D=v.h.map((i,j)=>[i,j]).filter(([i,j])=>tjFold(F.ph[i].p)!==tjFold(f[j]));if(D.length!==1)return false;const [i,j]=D[0],p=F.ph[i],P=F.ph[i-1],N=F.ph[i+1];let e=-99;for(let t=(P?P.end:p.start-3)+1;t<(N?N.start:p.end+3);t++)if(F.rows[t])e=Math.max(e,F.rows[t][F.id[f[j]]]);return p.conf>=.8&&e<Math.log(.02);});
-    return l>TJ.word||sure()?{k:W.k,t:"w",llr:l,heard,say:tjText(hd)}:null;};
+    // one sound said in place of another: how clearly it was heard, and what trace the written one left.
+    // A vowel weighs little in the whole word, so it is judged on itself: clear -> a mistake, less clear -> «m», a maybe
+    const own=(i,c)=>{const p=F.ph[i],P=F.ph[i-1],N=F.ph[i+1];let e=1e-7;for(let t=(P?P.end:p.start-3)+1;t<(N?N.start:p.end+3);t++)if(F.rows[t])e=Math.max(e,Math.exp(F.rows[t][F.id[c]]));return e;};
+    let one=null;if(l>TJ.vowel)for(const f of forms){if(f.length!==heard.length)continue;const D=v.h.map((i,j)=>[F.ph[i].p,f[j],F.ph[i].conf,i]).filter(d=>tjFold(d[0])!==tjFold(d[1])).map(d=>[...d,own(d[3],d[1])]).filter(d=>TJ_V.includes(d[1])||d[4]<.3);if(D.length===1&&(!one||D[0][4]>one[4]))one=D[0];}
+    const vw=one&&!W.riw&&TJ_V.includes(one[0])&&TJ_V.includes(one[1]),sure=one&&(vw?one[2]>=.7&&one[4]<=.1:l>TJ.clear&&one[2]>=.8&&one[4]<.02);
+    if(l<=TJ.word&&!sure&&vw&&one[2]>=.6&&one[4]<=.3)return {k:W.k,t:"m",llr:l,heard,say:tjText(hd)};
+    return l>TJ.word||sure?{k:W.k,t:"w",llr:l,heard,say:tjText(hd)}:null;};
   const txt=v=>v.h.map(i=>F.ph[i].p).join(""),frag=v=>words[v.w].forms.some(f=>tjFold(f).includes(tjFold(txt(v)).replace(/[aiu]$/,"")));
-  last.forEach(v=>{let b=J(v);const old=prev.filter(x=>x.w===v.w);if(b&&b.t==="w"&&frag(v)&&old.some(x=>!J(x)))b=null;          // a repeat that was cut short
-    if(b&&b.t==="w"&&b.llr<TJ.again&&old.some(x=>x.m>=words[x.w].p.length*.6&&!J(x)))b=null;          // said right before: a blurred repeat is not a mistake
+  last.forEach(v=>{let b=J(v);const old=prev.filter(x=>x.w===v.w);if(b&&b.t!=="h"&&frag(v)&&old.some(x=>!J(x)))b=null;          // a repeat that was cut short
+    if(b&&b.t!=="h"&&b.llr<TJ.again&&old.some(x=>x.m>=words[x.w].p.length*.6&&!J(x)))b=null;          // said right before: a blurred repeat is not a mistake
     // put right in a faint voice: enough to know that it was put right
-    if(b&&b.t==="w"){const i1=v.h[v.h.length-1];if(good.some(x=>x.w===v.w&&x.h[0]>i1&&faint(x)&&words[v.w].forms.some(f=>tjFold(f)===tjFold(txt(x))))){out.ok.add(words[v.w].k);out.ext.push({k:b.k,t:"c",llr:b.llr,i0:v.h[0],i1});return;}}
+    if(b&&b.t!=="h"){const i1=v.h[v.h.length-1];if(good.some(x=>x.w===v.w&&x.h[0]>i1&&faint(x)&&words[v.w].forms.some(f=>tjFold(f)===tjFold(txt(x))))){out.ok.add(words[v.w].k);out.ext.push({k:b.k,t:"c",llr:b.llr,i0:v.h[0],i1});return;}}
     if(b){out.bad.push(b);return;}out.ok.add(words[v.w].k);
     const c=old.filter(x=>!frag(x)).map(J).find(x=>x&&x.llr>TJ.fix);if(c){const h=old.find(x=>txt(x)===c.heard).h;out.ext.push({k:c.k,t:"c",llr:c.llr,i0:h[0],i1:h[h.length-1]});}});if(!last.size)return out;
   // sounds between two heard words that belong to no word of the passage
@@ -152,6 +156,9 @@ function tjWords(R,map,T,s,a,a2){const o=[],by={};map.m[s-1].forEach((W,h)=>{con
     const W0={k,p:P[i],riw,forms:[...new Set([P[i],...y.waqf[i],...y.iso[i]])],skip:q<3&&w<2&&TJ_MQ.test(bare)};
     if(/^[\u06de ]*\u0627[\u064e-\u0650]?[\u06ec\u06ea]/.test(x)||/^ء[aiu]ل/.test(P[i]))W0.wasl=[...new Set([...W0.forms,...(riw?[...riw[0],...riw[1]]:[])].filter(f=>/^ء[aiu]/.test(f)).map(f=>f.slice(2)))];
     if(W0.wasl&&!riw)W0.forms.push(...W0.wasl);
+    // a stop on ة that is heard as ت, and the ishmam of سيء سيئت, which the engine writes with an u
+    if(/ت[aiu]$/.test(P[i])&&W0.forms.some(f=>f.endsWith("ه")))W0.forms.push(P[i].slice(0,-1));
+    if(/^سيء/.test(P[i])){const g=f=>f.replace(/^سيء/,"سUء");W0.forms.push(...W0.forms.filter(f=>/^سيء/.test(f)).map(g));if(riw)riw[0].push(...riw[0].map(g));}
     // what the engine cannot hear: the sakin haa of وَهْوَ فَهْيَ, and an eased hamza
     if(riw)W0.same=tjDeaf(riw[0],riw[1]);
     o.push(by[k]=W0);});});return o;}
