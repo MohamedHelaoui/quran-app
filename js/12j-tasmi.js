@@ -32,7 +32,15 @@ function tsEvent(e){const T=ts;if(!T||e.type!=="position")return;const r=T.r;
 // while reading: judge the last words only (the whole reading is judged again at the end)
 function tsLive(T){try{const ev=T.ses.evidence(),from=Math.max(0,ev.length-1100),w0=Math.max(0,T.pos-45);const j=tjJudge(tjFrames(ev.slice(from),tsTok),T.words.slice(w0,T.pos+15),2,from||w0?2:0);
   j.ok.forEach(k=>T.bad.delete(k));let nw=false;j.bad.forEach(b=>{if(!T.bad.has(b.k))nw=true;T.bad.set(b.k,b.t);});if(nw&&navigator.vibrate)navigator.vibrate(60);tsPaint();}catch(e){console.error("tasmi",e);}}
-function tsFinal(T){try{const j=tjJudge(tjFrames(T.ses.evidence(),tsTok),T.words,0);T.bad=new Map(j.bad.map(b=>[b.k,b.t]));j.seen.forEach(k=>T.seen.add(k));}catch(e){console.error("tasmi",e);}}
+function tsFinal(T){try{T.ev=T.ses.evidence().slice();const j=tjJudge(tjFrames(T.ev,tsTok),T.words,0);T.j=j;T.bad=new Map(j.bad.map(b=>[b.k,b.t]));j.seen.forEach(k=>T.seen.add(k));}catch(e){console.error("tasmi",e);}}
+// «ملف التشخيص»: the sounds the engine heard and the verdicts (no audio), to tune the judge. Sent nowhere; the user saves or shares the file.
+function tsDiag(){const T=ts,j=T.j||{bad:[],dbg:[]},r3=x=>Math.round(x*1000)/1000;const ap=(document.querySelector('script[src*="12j-tasmi"]')||{}).src||"";
+  return JSON.stringify({f:"tasmi-diag",v:1,app:(ap.match(/v(\d+)/)||[])[1]||"",date:new Date().toISOString(),ua:navigator.userAgent,r:T.r,TJ,n:T.seq.length,seen:[...T.seen],bad:j.bad,dbg:j.dbg,no:T.no||[],
+    ev:(T.ev||[]).map(e=>({ms:e.frameMs,ph:e.phonemes.map(p=>[p.p,p.start,p.end,r3(p.conf||0)]),k:e.posteriors?e.posteriors.k:0,s:e.posteriors?e.posteriors.startFrame:0,nf:e.posteriors?e.posteriors.nFrames:0,ids:e.posteriors?[...e.posteriors.ids]:[],pr:e.posteriors?Array.from(e.posteriors.probs,r3):[]}))});}
+function tsSaveDiag(){const name=`tasmi-${ts.r.s}-${ts.r.a}-${ts.r.a2}.json`;const file=new File([tsDiag()],name,{type:"application/json"});
+  const dl=()=>{try{const url=URL.createObjectURL(file);const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);toast("نُزّل ملف التشخيص");}catch(e){toast("تعذّر حفظ الملف");}};
+  let sh=false;try{sh=matchMedia("(pointer:coarse)").matches&&navigator.canShare&&navigator.canShare({files:[file]});}catch(e){}
+  if(sh)navigator.share({files:[file]}).catch(e=>{if(!e||e.name!=="AbortError")dl();});else dl();}
 // neighbouring words left out are one note
 function tsNotes(){const o=[];[...ts.bad.keys()].sort((a,b)=>ts.idx.get(a)-ts.idx.get(b)).forEach(k=>{const t=ts.bad.get(k),p=o[o.length-1];if(t==="o"&&p&&p.t==="o"&&ts.idx.get(k)===ts.idx.get(p.ks[p.ks.length-1])+1)p.ks.push(k);else o.push({id:k,t,ks:[k]});});return o;}
 function tsStart(){
@@ -66,6 +74,7 @@ function tsResHTML(){const L=tsNotes().map(b=>[b.id,b]);const N={h:"قرأتها
     ${L.map(([id,b])=>{const [a,w]=b.ks[0].split(":").map(Number);const W=ayaParts(Q.t[ts.r.s-1][a-1]).words;const same=b.ks.filter(k=>+k.split(":")[0]===a).map(k=>+k.split(":")[1]);const e=Math.max(...same);
       return `<div class="ts-it"><div class="grow"><span class="meta">آية ${a} · ${N[b.t]}${b.ks.length>1?" ("+b.ks.length+" كلمات)":""}</span><div class="ts-q">${W.slice(Math.max(0,w-2),w).map(esc).join(" ")} <mark>${W.slice(w,Math.min(e+1,w+8)).map(esc).join(" ")}${e+1>w+8?" …":""}</mark> ${W.slice(e+1,e+3).map(esc).join(" ")}</div></div>
         ${ts.log.has(id)?`<span class="meta">✓ سُجّل</span>`:`<div class="ts-acts"><button class="btn sm" data-tslog="${esc(id)}">سجّله</button><button class="btn ghost sm" data-tsno="${esc(id)}">ليس خطأ</button></div>`}</div>`;}).join("")}
+    ${ts.ev&&ts.ev.length?`<div class="ts-dg"><button class="linkbtn sm" id="tsDg">ملف التشخيص</button><span class="meta">لتحسين الدقة: فيه الحروف التي سُمعت والحكم عليها، دون صوتك.</span></div>`:""}
   </div>`;}
 function renderTasmi(){const el=document.getElementById("v-tasmi");
   if(!Q){el.innerHTML=`<p class="help">جارٍ التحميل…</p>`;loadQ().then(()=>{if(view==="tasmi")renderTasmi();}).catch(()=>{el.innerHTML=`<p class="help">تعذّر تحميل المصحف.</p>`;});return;}
@@ -85,6 +94,7 @@ function renderTasmi(){const el=document.getElementById("v-tasmi");
   const on=(i,f)=>{const b=document.getElementById(i);if(b)b.onclick=f;};
   on("tsBack",()=>{const k=tsBackTk;tsBackTk=null;tsStop(true);ts=null;const x=k&&state.rv.find(y=>y.k==="t"&&tkKey(y)===k);if(x)tkOpen(x);else setView("mushaf");});
   on("tsDl",()=>{tsLoad();renderTasmi();}); on("tsGo",()=>{tsErr="";tsStart();}); on("tsEnd",()=>tsStop());
+  on("tsDg",tsSaveDiag);
   on("tsPeek",()=>{ts.peek=Math.max(ts.peek,ts.pos)+1;tsPaint();});
   const hd=document.getElementById("tsHide");if(hd)hd.onchange=()=>{tsHide=hd.checked;try{localStorage.setItem("quran-tshide",tsHide?"1":"0");}catch(e){}};
   const S=document.getElementById("tsS");if(S){const A=document.getElementById("tsA"),B=document.getElementById("tsA2");
@@ -93,5 +103,5 @@ function renderTasmi(){const el=document.getElementById("v-tasmi");
   el.querySelectorAll("[data-tslog]").forEach(b=>b.onclick=()=>{const id=b.dataset.tslog,m=tsNotes().find(x=>x.id===id);if(!m)return;
     if(m.ks.length>5)[...new Set(m.ks.map(k=>+k.split(":")[0]))].forEach(a=>addMistake(ts.r.s,a,null));else m.ks.forEach(k=>{const [a,w]=k.split(":").map(Number);addMistake(ts.r.s,a,w);});
     ts.log.add(id);renderTasmi();toast("سُجّل في الأخطاء");});
-  el.querySelectorAll("[data-tsno]").forEach(b=>b.onclick=()=>{const m=tsNotes().find(x=>x.id===b.dataset.tsno);if(m)m.ks.forEach(k=>{ts.seen.add(k);ts.bad.delete(k);});renderTasmi();});}
+  el.querySelectorAll("[data-tsno]").forEach(b=>b.onclick=()=>{const m=tsNotes().find(x=>x.id===b.dataset.tsno);if(m){(ts.no=ts.no||[]).push(...m.ks);m.ks.forEach(k=>{ts.seen.add(k);ts.bad.delete(k);});}renderTasmi();});}
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&ts&&ts.st==="rec")tsStop();});
