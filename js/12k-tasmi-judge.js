@@ -2,7 +2,7 @@
 // The engine's own memorization rules forgive most small slips. Here the heard sounds are aligned with the expected words
 // (the reciter may go back and repeat, or jump ahead), and each word that sounds different is weighed on the sound itself:
 // how much better the heard form explains the audio than the written one (nats). Words that differ in Hafs are weighed Qalun against Hafs.
-const TJ={hafs:8,word:6,omit:9,jump:3.2,extra:14,fix:6,again:25};
+const TJ={hafs:8,word:6,omit:9,jump:3.2,extra:14,fix:6,again:25,clear:4.5};
 const TJ_V="aiuAIU",TJ_S={A:"a",I:"i",U:"u","ں":"ن"};
 const tjFold=s=>s.replace(/[AIUں]/g,c=>TJ_S[c]).replace(/نب/g,"مب").replace(/(.)\1/g,"$1");
 const TJ_NEAR=["سصثز","تطد","ضدظ","ذزظ","حهخ","ءعه","قكغ","نم"];
@@ -84,10 +84,14 @@ function tjJudge(F,words,tail,head){
     if(forms.some(f=>/[aiu][نں]$/.test(f)&&tjFold(f.slice(0,-1))===fh))return null;      // tanween merged into the next word
     if(forms.some(f=>tjFold(f)===fh)||(W.wasl&&W.wasl.some(f=>tjFold(f)===fh.replace(/^[ن]?[aiu]/,""))))return null;
     const [x]=min(forms),l=x-sc(heard);const hd=v.h.map(i=>F.ph[i]);out.dbg.push([W.k,"w",+l.toFixed(1),heard,forms[0]]);
-    return l>TJ.word?{k:W.k,t:"w",llr:l,heard,say:tjText(hd)}:null;};
+    // one sound clearly said in place of another: the written one left no trace
+    const sure=()=>l>TJ.clear&&forms.filter(f=>f.length===heard.length).some(f=>{const D=v.h.map((i,j)=>[i,j]).filter(([i,j])=>tjFold(F.ph[i].p)!==tjFold(f[j]));if(D.length!==1)return false;const [i,j]=D[0],p=F.ph[i],P=F.ph[i-1],N=F.ph[i+1];let e=-99;for(let t=(P?P.end:p.start-3)+1;t<(N?N.start:p.end+3);t++)if(F.rows[t])e=Math.max(e,F.rows[t][F.id[f[j]]]);return p.conf>=.8&&e<Math.log(.02);});
+    return l>TJ.word||sure()?{k:W.k,t:"w",llr:l,heard,say:tjText(hd)}:null;};
   const txt=v=>v.h.map(i=>F.ph[i].p).join(""),frag=v=>words[v.w].forms.some(f=>tjFold(f).includes(tjFold(txt(v)).replace(/[aiu]$/,"")));
   last.forEach(v=>{let b=J(v);const old=prev.filter(x=>x.w===v.w);if(b&&b.t==="w"&&frag(v)&&old.some(x=>!J(x)))b=null;          // a repeat that was cut short
     if(b&&b.t==="w"&&b.llr<TJ.again&&old.some(x=>x.m>=words[x.w].p.length*.6&&!J(x)))b=null;          // said right before: a blurred repeat is not a mistake
+    // put right in a faint voice: enough to know that it was put right
+    if(b&&b.t==="w"){const i1=v.h[v.h.length-1];if(good.some(x=>x.w===v.w&&x.h[0]>i1&&faint(x)&&words[v.w].forms.some(f=>tjFold(f)===tjFold(txt(x))))){out.ok.add(words[v.w].k);out.ext.push({k:b.k,t:"c",llr:b.llr,i0:v.h[0],i1});return;}}
     if(b){out.bad.push(b);return;}out.ok.add(words[v.w].k);
     const c=old.filter(x=>!frag(x)).map(J).find(x=>x&&x.llr>TJ.fix);if(c){const h=old.find(x=>txt(x)===c.heard).h;out.ext.push({k:c.k,t:"c",llr:c.llr,i0:h[0],i1:h[h.length-1]});}});if(!last.size)return out;
   // sounds between two heard words that belong to no word of the passage
@@ -110,8 +114,8 @@ function tjJudge(F,words,tail,head){
     if(l>TJ.extra&&cf>.55&&fit>(n<5?.12:.3)&&far>.12)out.ext.push({k:words[a.w].k,t:"x",llr:l,n,i0:x0,i1:x1-1,to:b.w});}
   if(trail)out.ext.push({k:words[end.w].k,t:"x",llr:99,n:trail.run.length,i0:trail.x0,i1:F.ph.length-1,to:-1});
   // one slip of several words is one note
-  out.ext.sort((x,y)=>x.i0-y.i0);{const L=[],ix=new Map(words.map((w,i)=>[w.k,i]));for(const e of out.ext){const p=L[L.length-1];if(p&&!p.om&&!e.om&&e.t==="c"&&e.i0<=p.i1+1&&(p.t==="c"||p.to===ix.get(e.k))){p.i1=Math.max(p.i1,e.i1);p.llr=Math.max(p.llr,e.llr);if(p.t==="c")p.ks.push(e.k);else{p.t="c";p.k=e.k;p.ks=[e.k];}}else{e.ks=e.ks||[e.k];L.push(e);}}out.ext=L;}
-  out.ext.forEach(e=>{e.heard=tjText(F.ph.slice(e.t==="x"?tjHead(F.ph,e.i0):e.i0,e.i1+1).filter(p=>!p.g));});
+  out.ext.sort((x,y)=>x.i0-y.i0);{const L=[],ix=new Map(words.map((w,i)=>[w.k,i]));for(const e of out.ext){const p=L[L.length-1];const gap=p&&p.t==="c"&&ix.get(e.k)>=ix.get(p.ks[p.ks.length-1])&&ix.get(e.k)-ix.get(p.ks[p.ks.length-1])<3?10:1;if(p&&!p.om&&!e.om&&e.t==="c"&&e.i0<=p.i1+gap&&(p.t==="c"||p.to===ix.get(e.k))){p.i1=Math.max(p.i1,e.i1);p.llr=Math.max(p.llr,e.llr);if(p.t==="c"){for(let w=ix.get(p.ks[p.ks.length-1])+1;w<=ix.get(e.k);w++)p.ks.push(words[w].k);}else{p.t="c";p.k=e.k;p.ks=[e.k];}}else{e.ks=e.ks||[e.k];L.push(e);}}out.ext=L;}
+  out.ext.forEach(e=>{e.heard=tjText(F.ph.slice(tjHead(F.ph,e.i0),e.i1+1).filter(p=>!p.g));});
   const hi=Math.max(...last.keys()),lo=Math.min(...last.keys());
   // a word never heard, between two that were: does the sound there really go without it?
   const vs=[...last.values()].sort((x,y)=>x.w-y.w);
