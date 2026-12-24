@@ -14,7 +14,14 @@ function tjFrames(ev,tokens){
   ev.forEach(e=>{e.phonemes.forEach(p=>{if(p.p==="|"){if(ph.length)ph[ph.length-1].bar=true;}else if(id[p.p])ph.push({p:p.p,start:p.start,end:p.end,conf:p.conf});});
     const P=e.posteriors;if(P)for(let r=0;r<P.nFrames;r++){const m=new Float32Array(V);let sum=0,n=0;for(let j=0;j<P.k;j++){const i=P.ids[r*P.k+j],q=P.probs[r*P.k+j];if(!(q>0))continue;m[i===bar?0:i]+=q;sum+=q;n++;}
       const fl=Math.max(1e-7,Math.max(0,1-sum)/Math.max(1,V-n));for(let i=0;i<V;i++)m[i]=Math.log(Math.max(m[i],fl));rows[P.startFrame+r]=m;}});
-  return {ph,rows,id};}
+  return {ph:tjGhost(ph,rows,tokens),rows,id};}
+// After a pause the engine sometimes writes nothing for words that were said: only traces are left under the blank. In a long blank,
+// a chain of such traces is added as faint sounds (g:true): enough to know that the words were said, not to judge them.
+function tjGhost(ph,rows,tokens){const out=[];const bar=tokens.indexOf("|");
+  ph.forEach((p,i)=>{out.push(p);const n=ph[i+1];if(!n||n.start-p.end<20)return;const c=[];
+    for(let t=p.end+1;t<n.start;t++){const m=rows[t];if(!m)continue;let b=0,v=-99;for(let j=1;j<m.length;j++)if(j!==bar&&m[j]>v){v=m[j];b=j;}if(v<-4.2)continue;const l=c[c.length-1];if(l&&l.p===tokens[b]){l.end=t;l.conf=Math.max(l.conf,Math.exp(v));}else c.push({p:tokens[b],start:t,end:t,conf:Math.exp(v),g:true});}
+    if(c.length>1&&c[c.length-1].p===n.p)c.pop();
+    if(new Set(c.filter(x=>!TJ_V.includes(x.p)).map(x=>x.p)).size>=4)out.push(...c);});return out;}
 function tjNll(F,str,from,to){const L=[...str].map(c=>F.id[c]);const M=2*L.length+1,lab=j=>j&1?L[j>>1]:0;let a=new Float64Array(M).fill(-1e9);let first=true;
   const add=(x,y)=>{const m=Math.max(x,y);return m<-1e8?m:m+Math.log1p(Math.exp(-Math.abs(x-y)));};
   for(let t=Math.max(0,from);t<to;t++){const R=F.rows[t];if(!R)continue;const b=new Float64Array(M).fill(-1e9);
@@ -54,8 +61,8 @@ function tjFit(run,str){const E=[...str];let c=new Float32Array(E.length+1);for(
 function tjJudge(F,words,tail,head){
   const out={seen:new Set(),bad:[],ok:new Set(),ext:[],dbg:[]};if(!F.ph.length)return out;const vis=tjAlign(F.ph,words);
   const ok=v=>v.m>=Math.max(1,(v.m+v.del)*.5);const good=vis.filter(ok);if(!good.length)return out;
-  const last=new Map(),prev=[];const end=good[good.length-1];good.forEach((v,i)=>{if(i>=(head||0)&&i<good.length-(tail||0)&&!(v===end&&v.w<words.length-1)){if(last.has(v.w))prev.push(last.get(v.w));last.set(v.w,v);}out.seen.add(words[v.w].k);});
-  const J=(v)=>{const W=words[v.w];if(W.skip)return null;const i0=v.h[0],i1=v.h[v.h.length-1];const A=F.ph[i0-1],B=F.ph[i1+1];const near=A&&F.ph[i0].start-A.end<40,nb=B&&B.start-F.ph[i1].end<40;
+  const faint=v=>v.h.some(i=>F.ph[i].g);const last=new Map(),prev=[];const end=good[good.length-1];good.forEach((v,i)=>{if(i>=(head||0)&&i<good.length-(tail||0)&&!(v===end&&v.w<words.length-1)){const f=faint(v);if(f&&last.has(v.w))return;if(last.has(v.w)&&!faint(last.get(v.w)))prev.push(last.get(v.w));last.set(v.w,v);}out.seen.add(words[v.w].k);});
+  const J=(v)=>{const W=words[v.w];if(W.skip||faint(v))return null;const i0=v.h[0],i1=v.h[v.h.length-1];const A=F.ph[i0-1],B=F.ph[i1+1];const near=A&&F.ph[i0].start-A.end<40,nb=B&&B.start-F.ph[i1].end<40;
     const fr=near?A.start:Math.max(0,F.ph[i0].start-6),to=nb?B.end+1:F.ph[i1].end+7;const pre=near?A.p:"",post=nb?B.p:"";
     const sc=f=>{let s=pre+f+post;return tjNll(F,s,fr,to);};// a case vowel that was said has to be the right one: the forms of a stop count only when no vowel was heard at the end
     const said=/[aiu]$/.test(v.h.map(i=>F.ph[i].p).join(""));const min=L0=>{const L=said?L0.filter((f,i)=>!i||!L0.some(g=>g.length===f.length+1&&g.startsWith(f)&&/[aiu]$/.test(g))):L0;let b=[1e9,""];L.forEach(f=>{const x=sc(f);if(x<b[0])b=[x,f];});return b;};
@@ -72,7 +79,7 @@ function tjJudge(F,words,tail,head){
     if(b){out.bad.push(b);return;}out.ok.add(words[v.w].k);
     const c=old.filter(x=>!frag(x)).map(J).find(x=>x&&x.llr>TJ.fix);if(c)out.ext.push({k:c.k,t:"c",llr:c.llr,heard:tjText(old.find(x=>txt(x)===c.heard).h.map(i=>F.ph[i]))});});if(!last.size)return out;
   // sounds between two heard words that belong to no word of the passage
-  for(let i=Math.max(1,head||0);i<good.length-(tail||0);i++){const a=good[i-1],b=good[i],x0=a.h[a.h.length-1]+1,x1=b.h[0];const run=F.ph.slice(x0,x1);if(run.length<2||!run.some(p=>TJ_V.includes(p.p)))continue;
+  for(let i=Math.max(1,head||0);i<good.length-(tail||0);i++){const a=good[i-1],b=good[i],x0=a.h[a.h.length-1]+1,x1=b.h[0];const run=F.ph.slice(x0,x1).filter(p=>!p.g);if(run.length<2||!run.some(p=>TJ_V.includes(p.p)))continue;
     const n=run.length,cf=run.reduce((x,p)=>x+(p.conf||0),0)/n;const near=[a.w-1,a.w,a.w+1,b.w-1,b.w,b.w+1].filter((w,j,L)=>words[w]&&L.indexOf(w)===j);
     if(near.some(w=>words[w].skip))continue;const fit=n<5?Math.min(...near.map(w=>tjFit(run,words[w].p))):tjFit(run,words.slice(Math.max(0,Math.min(a.w,b.w)-6),Math.max(a.w,b.w)+4).map(w=>w.p).join("")),far=n<5?1:tjFit(run,words.map(w=>w.p).join(""));
     const A=F.ph[x0-1],B=F.ph[x1];const l=n>12||B.start-A.end>400?99:tjNll(F,A.p+B.p,A.start,B.end+1)-tjNll(F,A.p+run.map(p=>p.p).join("")+B.p,A.start,B.end+1);

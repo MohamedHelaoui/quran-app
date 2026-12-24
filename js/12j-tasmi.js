@@ -60,7 +60,7 @@ function tsStop(quiet){const T=ts;tsWake(false);if(!T||T.st==="end"||T.st==="don
   (T.mic?T.mic.stop():Promise.resolve()).then(fin,fin);}
 function tsWake(on){try{if(on&&navigator.wakeLock)navigator.wakeLock.request("screen").then(l=>{if(ts&&ts.st==="rec")tsLock=l;else l.release();}).catch(()=>{});else if(!on&&tsLock){tsLock.release().catch(()=>{});tsLock=null;}}catch(e){}}
 function tsBadAt(){return ts?ts.bad:new Map();}
-function tsCls(k,B){const t=B.get(k);const i=ts.idx.get(k);const x=ts.ext.some(y=>y.t==="x"&&y.k===k)?" ts-x":"";return tsCls0(k,t,i)+x;}
+function tsCls(k,B){const t=B.get(k);const i=ts.idx.get(k);const x=(ts.ext.some(y=>y.t==="x"&&y.k===k)?" ts-x":"")+(ts.ext.some(y=>y.t==="c"&&y.k===k)?" ts-c":"");return tsCls0(k,t,i)+x;}
 function tsCls0(k,t,i){if(t)return t==="o"?"ts-o":t==="h"?"ts-hf":"ts-w";if(ts.seen.has(k))return "ts-ok";return tsHide&&ts.st!=="done"&&i>ts.peek?"ts-h":"";}
 function tsTextHTML(){const r=ts?ts.r:tsR;const B=tsBadAt();let h="";
   for(let a=r.a;a<=r.a2;a++){const {words,num}=ayaParts(Q.t[r.s-1][a-1]);h+=words.map((x,w)=>`<span class="tsw ${ts&&ts.idx.has(a+":"+w)?tsCls(a+":"+w,B):""}" data-ts="${a}:${w}">${esc(x)}</span>`).join(" ")+`<span class="anum">${esc(num)}</span> `;}

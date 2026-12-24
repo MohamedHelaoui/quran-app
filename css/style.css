@@ -888,6 +888,7 @@ input[type=search],input[type=number]{min-height:42px;border-radius:12px}
 .ts-it{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:10px;padding-top:10px}.ts-it .grow{min-width:180px}
 .ts-q{font-family:"Qaloon",serif;font-size:21px;line-height:1.9}.ts-q mark{background:var(--red-soft);color:var(--red);border-radius:5px;padding:0 3px}
 .ts-box .ts-x{border-inline-end:4px solid var(--red);padding-inline-end:4px}
+.ts-box .ts-c{text-decoration:underline dotted var(--red);text-underline-offset:.35em}
 .ts-q mark.ts-xm{font-family:inherit;font-size:14px;padding:2px 8px;white-space:nowrap}
 .ts-say{font-size:16px;line-height:1.8;color:var(--red);overflow-wrap:anywhere}
 .ts-acts{display:flex;gap:6px}
