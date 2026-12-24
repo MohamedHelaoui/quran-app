@@ -2,7 +2,7 @@
 // The engine's own memorization rules forgive most small slips. Here the heard sounds are aligned with the expected words
 // (the reciter may go back and repeat, or jump ahead), and each word that sounds different is weighed on the sound itself:
 // how much better the heard form explains the audio than the written one (nats). Words that differ in Hafs are weighed Qalun against Hafs.
-const TJ={hafs:8,word:6,omit:9,jump:3.2,extra:14,fix:10};
+const TJ={hafs:8,word:6,omit:9,jump:3.2,extra:14,fix:6,again:25};
 const TJ_V="aiuAIU",TJ_S={A:"a",I:"i",U:"u","ں":"ن"};
 const tjFold=s=>s.replace(/[AIUں]/g,c=>TJ_S[c]).replace(/نب/g,"مب").replace(/(.)\1/g,"$1");
 const TJ_NEAR=["سصثز","تطد","ضدظ","ذزظ","حهخ","ءعه","قكغ","نم"];
@@ -87,6 +87,7 @@ function tjJudge(F,words,tail,head){
     return l>TJ.word?{k:W.k,t:"w",llr:l,heard,say:tjText(hd)}:null;};
   const txt=v=>v.h.map(i=>F.ph[i].p).join(""),frag=v=>words[v.w].forms.some(f=>tjFold(f).includes(tjFold(txt(v)).replace(/[aiu]$/,"")));
   last.forEach(v=>{let b=J(v);const old=prev.filter(x=>x.w===v.w);if(b&&b.t==="w"&&frag(v)&&old.some(x=>!J(x)))b=null;          // a repeat that was cut short
+    if(b&&b.t==="w"&&b.llr<TJ.again&&old.some(x=>x.m>=words[x.w].p.length*.6&&!J(x)))b=null;          // said right before: a blurred repeat is not a mistake
     if(b){out.bad.push(b);return;}out.ok.add(words[v.w].k);
     const c=old.filter(x=>!frag(x)).map(J).find(x=>x&&x.llr>TJ.fix);if(c){const h=old.find(x=>txt(x)===c.heard).h;out.ext.push({k:c.k,t:"c",llr:c.llr,i0:h[0],i1:h[h.length-1]});}});if(!last.size)return out;
   // sounds between two heard words that belong to no word of the passage
@@ -98,6 +99,10 @@ function tjJudge(F,words,tail,head){
         const l=Math.min(...["p","f"].map(z=>tjNll(F,p.p+mid.map(w=>z==="p"?words[w].p:words[w].forms[words[w].forms.length-1]).join("")+n.p,p.start,n.end+1)))-tjNll(F,p.p+n.p,p.start,n.end+1);out.dbg.push([words[mid[0]].k,"oc",+l.toFixed(1),mid.length]);
         if(l>TJ.omit)out.ext.push({k:words[mid[0]].k,t:"c",llr:l,om:true,ks:mid.map(w=>words[w].k),i0:a.h[0],i1:b.h[b.h.length-1]});}}
     const run=F.ph.slice(x0,x1).filter(p=>!p.g);if(run.length<2||!run.some(p=>TJ_V.includes(p.p)))continue;
+    // the word itself, said wrong and then said again at once
+    if(run.length>3&&run.length<16){let c=null;for(const v of [b,a]){const W=words[v.w];if(W.skip||J(v))continue;const L=W.riw?[...W.riw[0],...W.riw[1],...W.forms]:W.forms,h=tjStr(run);if(Math.abs(W.p.length-h.length)>1||L.some(f=>tjFold(f)===tjFold(h)||tjFold(f).includes(tjFold(h).replace(/[aiu]$/,""))))continue;
+        if(Math.min(...L.map(f=>tjEdit(f,h)/f.length))>.4)continue;const A=F.ph[x0-1],B=F.ph[x1];if(B.start-A.end>200)continue;const q=z=>tjNll(F,A.p+z+B.p,A.start,B.end+1),l=Math.min(...L.map(q))-q(h);if(l>TJ.fix&&(!c||l<c.llr))c={k:W.k,t:"c",llr:l,i0:x0,i1:x1-1};}
+      if(c){out.ext.push(c);continue;}}
     const n=run.length,cf=run.reduce((x,p)=>x+(p.conf||0),0)/n;const near=[a.w-1,a.w,a.w+1,b.w-1,b.w,b.w+1].filter((w,j,L)=>words[w]&&L.indexOf(w)===j);
     if(near.some(w=>words[w].skip))continue;const fit=n<5?Math.min(...near.map(w=>tjFit(run,words[w].p))):tjFit(run,words.slice(Math.max(0,Math.min(a.w,b.w)-6),Math.max(a.w,b.w)+4).map(w=>w.p).join("")),far=n<5?1:tjFit(run,words.map(w=>w.p).join(""));
     const A=F.ph[x0-1],B=F.ph[x1];const l=n>12||B.start-A.end>400?99:tjNll(F,A.p+B.p,A.start,B.end+1)-tjNll(F,A.p+run.map(p=>p.p).join("")+B.p,A.start,B.end+1);
