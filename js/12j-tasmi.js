@@ -30,22 +30,23 @@ function tsEvent(e){const T=ts;if(!T||e.type!=="position")return;const r=T.r;
   const K=tsKeys(o.span).filter(k=>T.idx.has(k));K.forEach(k=>T.seen.add(k));if(K.length)T.pos=T.idx.get(K[K.length-1]);
   tsPaint();const n=Date.now();if(n-T.jt>1500){T.jt=n;setTimeout(()=>{if(ts===T&&T.st==="rec")tsLive(T);},0);}}
 // while reading: judge the last words only (the whole reading is judged again at the end)
-function tsLive(T){try{const ev=T.ses.evidence(),from=Math.max(0,ev.length-1100),w0=Math.max(0,T.pos-45);const j=tjJudge(tjFrames(ev.slice(from),tsTok),T.words.slice(w0,T.pos+15),2,from||w0?2:0);
-  j.ok.forEach(k=>T.bad.delete(k));let nw=false;j.bad.forEach(b=>{if(!T.bad.has(b.k))nw=true;T.bad.set(b.k,b.t);});if(nw&&navigator.vibrate)navigator.vibrate(60);tsPaint();}catch(e){console.error("tasmi",e);}}
-function tsFinal(T){try{T.ev=T.ses.evidence().slice();const j=tjJudge(tjFrames(T.ev,tsTok),T.words,0);T.j=j;T.bad=new Map(j.bad.map(b=>[b.k,b.t]));j.seen.forEach(k=>T.seen.add(k));}catch(e){console.error("tasmi",e);}}
+function tsLive(T){try{const ev=T.ses.evidence(),w0=Math.max(0,T.pos-45);T.at.push([T.pos,ev.length]);const z=T.at.filter(x=>x[0]<=w0).pop();const from=Math.max(0,ev.length-1100,w0&&z?z[1]-20:0);const j=tjJudge(tjFrames(ev.slice(from),tsTok),T.words.slice(w0,T.pos+15),2,from||w0?2:0);
+  j.ok.forEach(k=>T.bad.delete(k));let nw=false;j.bad.forEach(b=>{if(!T.bad.has(b.k))nw=true;T.bad.set(b.k,b.t);});j.ext.forEach(x=>{if(w0&&T.idx.get(x.k)<w0+12)return;if(!T.ext.some(y=>y.k===x.k&&y.t===x.t)){nw=true;T.ext.push(x);}});if(nw&&navigator.vibrate)navigator.vibrate(60);tsPaint();}catch(e){console.error("tasmi",e);}}
+function tsFinal(T){try{T.ev=T.ses.evidence().slice();const j=tjJudge(tjFrames(T.ev,tsTok),T.words,0);T.j=j;T.bad=new Map(j.bad.map(b=>[b.k,b.t]));T.say=new Map(j.bad.map(b=>[b.k,b.say||""]));T.ext=j.ext;j.seen.forEach(k=>T.seen.add(k));}catch(e){console.error("tasmi",e);}}
 // «ملف التشخيص»: the sounds the engine heard and the verdicts (no audio), to tune the judge. Sent nowhere; the user saves or shares the file.
 function tsDiag(){const T=ts,j=T.j||{bad:[],dbg:[]},r3=x=>Math.round(x*1000)/1000;const ap=(document.querySelector('script[src*="12j-tasmi"]')||{}).src||"";
-  return JSON.stringify({f:"tasmi-diag",v:1,app:(ap.match(/v(\d+)/)||[])[1]||"",date:new Date().toISOString(),ua:navigator.userAgent,r:T.r,TJ,n:T.seq.length,seen:[...T.seen],bad:j.bad,dbg:j.dbg,no:T.no||[],
+  return JSON.stringify({f:"tasmi-diag",v:1,app:(ap.match(/v(\d+)/)||[])[1]||"",date:new Date().toISOString(),ua:navigator.userAgent,r:T.r,TJ,n:T.seq.length,seen:[...T.seen],bad:j.bad,ext:j.ext||[],dbg:j.dbg,no:T.no||[],
     ev:(T.ev||[]).map(e=>({ms:e.frameMs,ph:e.phonemes.map(p=>[p.p,p.start,p.end,r3(p.conf||0)]),k:e.posteriors?e.posteriors.k:0,s:e.posteriors?e.posteriors.startFrame:0,nf:e.posteriors?e.posteriors.nFrames:0,ids:e.posteriors?[...e.posteriors.ids]:[],pr:e.posteriors?Array.from(e.posteriors.probs,r3):[]}))});}
 function tsSaveDiag(){const name=`tasmi-${ts.r.s}-${ts.r.a}-${ts.r.a2}.json`;const file=new File([tsDiag()],name,{type:"application/json"});
   const dl=()=>{try{const url=URL.createObjectURL(file);const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);toast("نُزّل ملف التشخيص");}catch(e){toast("تعذّر حفظ الملف");}};
   let sh=false;try{sh=matchMedia("(pointer:coarse)").matches&&navigator.canShare&&navigator.canShare({files:[file]});}catch(e){}
   if(sh)navigator.share({files:[file]}).catch(e=>{if(!e||e.name!=="AbortError")dl();});else dl();}
 // neighbouring words left out are one note
-function tsNotes(){const o=[];[...ts.bad.keys()].sort((a,b)=>ts.idx.get(a)-ts.idx.get(b)).forEach(k=>{const t=ts.bad.get(k),p=o[o.length-1];if(t==="o"&&p&&p.t==="o"&&ts.idx.get(k)===ts.idx.get(p.ks[p.ks.length-1])+1)p.ks.push(k);else o.push({id:k,t,ks:[k]});});return o;}
+function tsNotes(){const o=[];[...ts.bad.keys()].sort((a,b)=>ts.idx.get(a)-ts.idx.get(b)).forEach(k=>{const t=ts.bad.get(k),p=o[o.length-1];if(t==="o"&&p&&p.t==="o"&&ts.idx.get(k)===ts.idx.get(p.ks[p.ks.length-1])+1)p.ks.push(k);else o.push({id:k,t,ks:[k],say:ts.say&&ts.say.get(k)});});
+  ts.ext.forEach(x=>o.push({id:x.t+x.k,t:x.t,ks:[x.k],say:x.heard}));return o.sort((a,b)=>ts.idx.get(a.ks[0])-ts.idx.get(b.ks[0]));}
 function tsStart(){
   const r=tsR;if(!tsEng||!r)return;let prep;try{prep=tsLib.prepareMicrophone();}catch(e){tsMicErr(e);return;}   // inside the tap (iPhone/iPad)
-  const words=tjWords(tsRef,tsMapD,Q.t[r.s-1],r.s,r.a,r.a2);const seq=words.map(w=>w.k);const T=ts={words,jt:0,r:{...r},st:"wait",seq,idx:new Map(seq.map((k,i)=>[k,i])),seen:new Set(),bad:new Map(),pos:-1,peek:-1,lv:0,mic:null,ses:null,log:new Set()};
+  const words=tjWords(tsRef,tsMapD,Q.t[r.s-1],r.s,r.a,r.a2);const seq=words.map(w=>w.k);const T=ts={words,jt:0,r:{...r},st:"wait",seq,idx:new Map(seq.map((k,i)=>[k,i])),seen:new Set(),bad:new Map(),ext:[],at:[],pos:-1,peek:-1,lv:0,mic:null,ses:null,log:new Set()};
   renderTasmi();
   try{T.ses=tsEng.startMemorization(tsPassage(r));}catch(e){prep.release();tsMicErr(e);return;}
   T.ses.subscribe(e=>{if(ts===T)tsEvent(e);});
@@ -59,7 +60,8 @@ function tsStop(quiet){const T=ts;tsWake(false);if(!T||T.st==="end"||T.st==="don
   (T.mic?T.mic.stop():Promise.resolve()).then(fin,fin);}
 function tsWake(on){try{if(on&&navigator.wakeLock)navigator.wakeLock.request("screen").then(l=>{if(ts&&ts.st==="rec")tsLock=l;else l.release();}).catch(()=>{});else if(!on&&tsLock){tsLock.release().catch(()=>{});tsLock=null;}}catch(e){}}
 function tsBadAt(){return ts?ts.bad:new Map();}
-function tsCls(k,B){const t=B.get(k);const i=ts.idx.get(k);if(t)return t==="o"?"ts-o":t==="h"?"ts-hf":"ts-w";if(ts.seen.has(k))return "ts-ok";return tsHide&&ts.st!=="done"&&i>ts.peek?"ts-h":"";}
+function tsCls(k,B){const t=B.get(k);const i=ts.idx.get(k);const x=ts.ext.some(y=>y.t==="x"&&y.k===k)?" ts-x":"";return tsCls0(k,t,i)+x;}
+function tsCls0(k,t,i){if(t)return t==="o"?"ts-o":t==="h"?"ts-hf":"ts-w";if(ts.seen.has(k))return "ts-ok";return tsHide&&ts.st!=="done"&&i>ts.peek?"ts-h":"";}
 function tsTextHTML(){const r=ts?ts.r:tsR;const B=tsBadAt();let h="";
   for(let a=r.a;a<=r.a2;a++){const {words,num}=ayaParts(Q.t[r.s-1][a-1]);h+=words.map((x,w)=>`<span class="tsw ${ts&&ts.idx.has(a+":"+w)?tsCls(a+":"+w,B):""}" data-ts="${a}:${w}">${esc(x)}</span>`).join(" ")+`<span class="anum">${esc(num)}</span> `;}
   return `<div class="mushaf m-box ts-box"><div class="m-text">${h}</div></div>`;}
@@ -67,12 +69,12 @@ function tsPaint(){if(!ts||view!=="tasmi")return;const B=tsBadAt();document.quer
   const n=document.getElementById("tsN");if(n)n.textContent=tsCount();
   const cur=ts.seq[ts.pos];if(cur&&ts.st==="rec"){const el=document.querySelector(`#v-tasmi [data-ts="${cur}"]`);if(el){const y=el.getBoundingClientRect();if(y.bottom>window.innerHeight*.68||y.top<60)window.scrollBy({top:y.top-window.innerHeight*.35,behavior:"smooth"});}}}
 function tsCount(){const n=tsNotes().length;return ts.seen.size+" من "+ts.seq.length+" كلمة"+(n?" · ملاحظات: "+n:"");}
-function tsResHTML(){const L=tsNotes().map(b=>[b.id,b]);const N={h:"قرأتها برواية حفص",w:"سمعتها مختلفة",o:"متروكة"};
+function tsResHTML(){const L=tsNotes().map(b=>[b.id,b]);const N={h:"قرأتها برواية حفص",w:"سمعتها مختلفة",o:"متروكة",x:"زيادة ليست في الآية",c:"أخطأتَ ثم صحّحت"};
   const heard=ts.seen.size;
   return `<div class="card ts-res"><b>${!heard?"لم أتعرّف على تلاوتك":L.length?"مواضع تحتاج إلى مراجعة: "+L.length:"لم ألاحظ خطأً"}</b>
     <p class="help" style="margin:4px 0 0">${!heard?"قرّب الجهاز واقرأ بصوت واضح من بداية المقطع.":"سُمع "+heard+" من "+ts.seq.length+" كلمة. راجع كل ملاحظة بنفسك، فقد يخطئ التطبيق."}</p>
     ${L.map(([id,b])=>{const [a,w]=b.ks[0].split(":").map(Number);const W=ayaParts(Q.t[ts.r.s-1][a-1]).words;const same=b.ks.filter(k=>+k.split(":")[0]===a).map(k=>+k.split(":")[1]);const e=Math.max(...same);
-      return `<div class="ts-it"><div class="grow"><span class="meta">آية ${a} · ${N[b.t]}${b.ks.length>1?" ("+b.ks.length+" كلمات)":""}</span><div class="ts-q">${W.slice(Math.max(0,w-2),w).map(esc).join(" ")} <mark>${W.slice(w,Math.min(e+1,w+8)).map(esc).join(" ")}${e+1>w+8?" …":""}</mark> ${W.slice(e+1,e+3).map(esc).join(" ")}</div></div>
+      return `<div class="ts-it"><div class="grow"><span class="meta">آية ${a} · ${N[b.t]}${b.ks.length>1?" ("+b.ks.length+" كلمات)":""}</span><div class="ts-q">${W.slice(Math.max(0,w-2),w).map(esc).join(" ")} ${b.t==="x"?`${esc(W[w])} <mark class="ts-xm">＋ زيادة</mark>`:`<mark>${W.slice(w,Math.min(e+1,w+8)).map(esc).join(" ")}${e+1>w+8?" …":""}</mark>`} ${W.slice(e+1,e+3).map(esc).join(" ")}</div>${b.say?`<div class="ts-say"><span class="meta">سمعتُ:</span> ${esc(b.say)}</div>`:""}</div>
         ${ts.log.has(id)?`<span class="meta">✓ سُجّل</span>`:`<div class="ts-acts"><button class="btn sm" data-tslog="${esc(id)}">سجّله</button><button class="btn ghost sm" data-tsno="${esc(id)}">ليس خطأ</button></div>`}</div>`;}).join("")}
     ${ts.ev&&ts.ev.length?`<div class="ts-dg"><button class="linkbtn sm" id="tsDg">ملف التشخيص</button><span class="meta">لتحسين الدقة: فيه الحروف التي سُمعت والحكم عليها، دون صوتك.</span></div>`:""}
   </div>`;}
@@ -87,7 +89,7 @@ function renderTasmi(){const el=document.getElementById("v-tasmi");
     ${ts&&ts.st==="done"?tsResHTML():""}
     ${tsErr?`<p class="ts-err" role="alert">${esc(tsErr)}</p>`:""}
     ${tsEng?"":tsLd?`<div class="card" role="status">جارٍ تحضير التسميع… <b id="tsPct">${tsPct}</b></div>`:`<div class="card"><b>تحميل التسميع</b><p class="help">يُحمَّل مرة واحدة (نحو 45 ميغابايت على الهاتف، و90 على الحاسوب) ثم يبقى على جهازك. صوتك لا يخرج من الجهاز.</p><button class="btn" id="tsDl">⬇️ حمّل</button></div>`}
-    ${tsEng&&!ts?`<p class="help">اقرأ من حفظك بصوت واضح وترتيل متوسط. يُنبَّه إلى الكلمة أو الحركة المختلفة، والمتروك، وما قُرئ برواية حفص. ولا يُنبَّه إلى أحكام التجويد، ولا إلى إسكان الهاء في «وَهْوَ» وتسهيل الهمزة، فالمحرّك لا يميّزهما. وقد يفوته خطأ خفيف.</p>`:""}
+    ${tsEng&&!ts?`<p class="help">اقرأ من حفظك بصوت واضح وترتيل متوسط. يُنبَّه إلى الكلمة أو الحركة المختلفة، والمتروك، والزيادة، وما قُرئ برواية حفص. ولا يُنبَّه إلى أحكام التجويد، ولا إلى إسكان الهاء في «وَهْوَ» وتسهيل الهمزة، فالمحرّك لا يميّزهما. وقد يفوته خطأ خفيف.</p>`:""}
     ${tsTextHTML()}
     ${tsEng?`<div class="tk-bar ts-bar">${run?`<button class="tk-dec" id="tsPeek" ${ts.st!=="rec"?"disabled":""}>ذكّرني</button><button class="tk-inc ts-stop" id="tsEnd" ${ts.st==="end"?"disabled":""}><span class="tk-l">${ts.st==="wait"?"جارٍ فتح الميكروفون…":ts.st==="end"?"جارٍ إنهاء التصحيح…":"⏹ أنهيت"}</span><span class="ts-n" id="tsN">${tsCount()}</span><i class="ts-lv"><i id="tsLv"></i></i></button>`
       :`<button class="tk-inc" id="tsGo"><span class="tk-l">🎙 ${ts?"أعد التسميع":"ابدأ التسميع"}</span></button>`}</div>`:""}`;
@@ -103,5 +105,5 @@ function renderTasmi(){const el=document.getElementById("v-tasmi");
   el.querySelectorAll("[data-tslog]").forEach(b=>b.onclick=()=>{const id=b.dataset.tslog,m=tsNotes().find(x=>x.id===id);if(!m)return;
     if(m.ks.length>5)[...new Set(m.ks.map(k=>+k.split(":")[0]))].forEach(a=>addMistake(ts.r.s,a,null));else m.ks.forEach(k=>{const [a,w]=k.split(":").map(Number);addMistake(ts.r.s,a,w);});
     ts.log.add(id);renderTasmi();toast("سُجّل في الأخطاء");});
-  el.querySelectorAll("[data-tsno]").forEach(b=>b.onclick=()=>{const m=tsNotes().find(x=>x.id===b.dataset.tsno);if(m){(ts.no=ts.no||[]).push(...m.ks);m.ks.forEach(k=>{ts.seen.add(k);ts.bad.delete(k);});}renderTasmi();});}
+  el.querySelectorAll("[data-tsno]").forEach(b=>b.onclick=()=>{const m=tsNotes().find(x=>x.id===b.dataset.tsno);if(m&&/[xc]/.test(m.t)){(ts.no=ts.no||[]).push(m.id);ts.ext=ts.ext.filter(x=>x.t+x.k!==m.id);}else if(m){(ts.no=ts.no||[]).push(...m.ks);m.ks.forEach(k=>{ts.seen.add(k);ts.bad.delete(k);});}renderTasmi();});}
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&ts&&ts.st==="rec")tsStop();});
