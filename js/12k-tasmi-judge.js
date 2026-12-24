@@ -2,7 +2,7 @@
 // The engine's own memorization rules forgive most small slips. Here the heard sounds are aligned with the expected words
 // (the reciter may go back and repeat, or jump ahead), and each word that sounds different is weighed on the sound itself:
 // how much better the heard form explains the audio than the written one (nats). Words that differ in Hafs are weighed Qalun against Hafs.
-const TJ={hafs:4,word:5,jump:3.2};
+const TJ={hafs:8,word:8,omit:9,jump:3.2};
 const TJ_V="aiuAIU",TJ_S={A:"a",I:"i",U:"u","ں":"ن"};
 const tjFold=s=>s.replace(/[AIUں]/g,c=>TJ_S[c]).replace(/نب/g,"مب").replace(/(.)\1/g,"$1");
 const TJ_NEAR=["سصثز","تطد","ضدظ","ذزظ","حهخ","ءعه","قكغ","نم"];
@@ -46,23 +46,37 @@ function tjAlign(ph,words){
 function tjJudge(F,words,tail){
   const out={seen:new Set(),bad:[],dbg:[]};if(!F.ph.length)return out;const vis=tjAlign(F.ph,words);
   const ok=v=>v.m>=Math.max(1,(v.m+v.del)*.5);const good=vis.filter(ok);if(!good.length)return out;
-  const last=new Map();good.forEach((v,i)=>{if(i<good.length-(tail||0))last.set(v.w,v);out.seen.add(words[v.w].k);});
-  const J=(v)=>{const W=words[v.w];const i0=v.h[0],i1=v.h[v.h.length-1];const A=F.ph[i0-1],B=F.ph[i1+1];const near=A&&F.ph[i0].start-A.end<40,nb=B&&B.start-F.ph[i1].end<40;
+  const last=new Map();const end=good[good.length-1];good.forEach((v,i)=>{if(i<good.length-(tail||0)&&!(v===end&&v.w<words.length-1))last.set(v.w,v);out.seen.add(words[v.w].k);});
+  const J=(v)=>{const W=words[v.w];if(W.skip)return null;const i0=v.h[0],i1=v.h[v.h.length-1];const A=F.ph[i0-1],B=F.ph[i1+1];const near=A&&F.ph[i0].start-A.end<40,nb=B&&B.start-F.ph[i1].end<40;
     const fr=near?A.start:Math.max(0,F.ph[i0].start-6),to=nb?B.end+1:F.ph[i1].end+7;const pre=near?A.p:"",post=nb?B.p:"";
     const sc=f=>{let s=pre+f+post;return tjNll(F,s,fr,to);};const min=L=>{let b=[1e9,""];L.forEach(f=>{const x=sc(f);if(x<b[0])b=[x,f];});return b;};
     const heard=v.h.map(i=>F.ph[i].p).join("");
-    if(W.riw){const [q,qf]=min(W.riw[0]),[h,hf]=min(W.riw[1]);if(tjFold(qf)!==tjFold(hf)||qf.length!==hf.length){const l=q-h;out.dbg.push([W.k,"riw",+l.toFixed(1),heard]);if(l>TJ.hafs)return {k:W.k,t:"h",llr:l,heard};}
+    if(W.riw){const [q,qf]=min(W.riw[0]),[h,hf]=min(W.riw[1]);if(tjFold(qf)!==tjFold(hf)||qf.length!==hf.length){const l=q-h;out.dbg.push([W.k,"riw",+l.toFixed(1),heard,hf]);if(l>TJ.hafs&&!W.same)return {k:W.k,t:"h",llr:l,heard};}
       else out.dbg.push([W.k,"riw=",0,heard]);}
-    const forms=W.riw?[...W.riw[0],...W.riw[1]]:W.forms;const fh=tjFold(heard);
-    if(forms.some(f=>tjFold(f)===fh))return null;
+    const forms=W.riw?[...W.riw[0],...W.riw[1],...(W.wasl||[])]:W.forms;const fh=tjFold(heard);
+    if(forms.some(f=>tjFold(f)===fh)||(W.wasl&&W.wasl.some(f=>tjFold(f)===fh.replace(/^[ن]?[aiu]/,""))))return null;
     const [x]=min(forms),l=x-sc(heard);out.dbg.push([W.k,"w",+l.toFixed(1),heard,forms[0]]);
     return l>TJ.word?{k:W.k,t:"w",llr:l,heard}:null;};
   last.forEach(v=>{const b=J(v);if(b)out.bad.push(b);});
   const hi=Math.max(...last.keys()),lo=Math.min(...last.keys());
-  for(let w=lo+1;w<hi;w++)if(!out.seen.has(words[w].k))out.bad.push({k:words[w].k,t:"o",llr:9});
+  // a word never heard, between two that were: does the sound there really go without it?
+  const vs=[...last.values()].sort((x,y)=>x.w-y.w);
+  for(let i=1;i<vs.length;i++){const a=vs[i-1],b=vs[i];if(b.w===a.w+1)continue;const mid=[];for(let w=a.w+1;w<b.w;w++)if(!out.seen.has(words[w].k))mid.push(w);if(!mid.length)continue;
+    let l=99;const p=F.ph[a.h[a.h.length-1]],n=F.ph[b.h[0]];if(mid.length<4&&n.start>p.end&&n.start-p.end<150)l=Math.min(...["p","f"].map(z=>tjNll(F,p.p+mid.map(w=>z==="p"?words[w].p:words[w].forms[words[w].forms.length-1]).join("")+n.p,p.start,n.end+1)))-tjNll(F,p.p+n.p,p.start,n.end+1);
+    out.dbg.push([words[mid[0]].k,"o",+l.toFixed(1),mid.length]);if(l>TJ.omit)mid.forEach(w=>out.bad.push({k:words[w].k,t:"o",llr:l}));}
   return out;}
-// the expected words of a Qalun passage, from tasmi/ref.json (R = {"s:a": ayah}) and tasmi/map.json
-function tjWords(R,map,s,a,a2){const o=[],by={};map.m[s-1].forEach((W,h)=>{const y=R[s+":"+(h+1)];let P=null;W.forEach((v,i)=>{const n=Math.abs(v),q=Math.floor(n/1000);if(!v||q<a||q>a2)return;P=P||y.p.split("|");
-    const k=q+":"+(n%1000-1),riw=map.r[s+":"+k]||null;if(by[k]){by[k].p+=P[i];by[k].riw=null;by[k].forms=[by[k].p];by[k].join=1;return;}
-    o.push(by[k]={k,p:P[i],riw,diff:v<0,forms:[...new Set([P[i],...y.waqf[i],...y.iso[i]])]});});});return o;}
+// the expected words of a Qalun passage, from tasmi/ref.json (R = {"s:a": ayah}), tasmi/map.json and the Qalun text (T = ayat of the surah)
+const TJ_MQ=/^(الم|المص|الر|المر|كهيعص|طه|طسم|طس|يس|ص|حم|عسق|ق|ن)$/;
+function tjWords(R,map,T,s,a,a2){const o=[],by={};map.m[s-1].forEach((W,h)=>{const y=R[s+":"+(h+1)];let P=null;W.forEach((v,i)=>{const n=Math.abs(v),q=Math.floor(n/1000);if(!v||q<a||q>a2)return;P=P||y.p.split("|");
+    const w=n%1000-1,k=q+":"+w,riw=map.r[s+":"+k]||null;if(by[k]){by[k].p+=P[i];by[k].riw=null;by[k].skip=true;return;}
+    const x=(T[q-1]||"").split(" ")[w]||"",bare=x.replace(/ٱ/g,"ا").replace(/[^\u0621-\u064a]/g,"").replace(/ـ/g,"");
+    const W0={k,p:P[i],riw,forms:[...new Set([P[i],...y.waqf[i],...y.iso[i]])],skip:q<3&&w<2&&TJ_MQ.test(bare)};
+    if(/^[\u06de ]*\u0627[\u064e-\u0650]?[\u06ec\u06ea]/.test(x)||/^ء[aiu]ل/.test(P[i]))W0.wasl=[...new Set([...W0.forms,...(riw?[...riw[0],...riw[1]]:[])].filter(f=>/^ء[aiu]/.test(f)).map(f=>f.slice(2)))];
+    if(W0.wasl&&!riw)W0.forms.push(...W0.wasl);
+    // what the engine cannot hear: the sakin haa of وَهْوَ فَهْيَ, and an eased hamza
+    if(riw)W0.same=tjDeaf(riw[0],riw[1]);
+    o.push(by[k]=W0);});});return o;}
+function tjDeaf(q,h){const z=f=>tjFold(f).replace(/ه[uiء]*(?=[وي])/g,"ه");const hz=f=>z(f).replace(/ء[aiu]?/g,"");const st=f=>z(f).replace(/ء/g,"");
+  if(q.some(a=>h.some(b=>z(a)===z(b)&&/ه[وي]/.test(z(a)))))return true;
+  const nh=f=>(f.match(/ء/g)||[]).length;return h.some(b=>q.some(a=>nh(a)<nh(b)&&(st(a)===st(b)||hz(a)===hz(b))));}
 function tjTokens(ref){const t=[];ref.inventory.vocab.forEach(v=>t[v.id]=v.char);return t;}
