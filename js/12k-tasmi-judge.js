@@ -2,7 +2,7 @@
 // The engine's own memorization rules forgive most small slips. Here the heard sounds are aligned with the expected words
 // (the reciter may go back and repeat, or jump ahead), and each word that sounds different is weighed on the sound itself:
 // how much better the heard form explains the audio than the written one (nats). Words that differ in Hafs are weighed Qalun against Hafs.
-const TJ={hafs:8,word:8,omit:9,jump:3.2};
+const TJ={hafs:8,word:6,omit:9,jump:3.2};
 const TJ_V="aiuAIU",TJ_S={A:"a",I:"i",U:"u","ں":"ن"};
 const tjFold=s=>s.replace(/[AIUں]/g,c=>TJ_S[c]).replace(/نب/g,"مب").replace(/(.)\1/g,"$1");
 const TJ_NEAR=["سصثز","تطد","ضدظ","ذزظ","حهخ","ءعه","قكغ","نم"];
@@ -51,9 +51,10 @@ function tjJudge(F,words,tail,head){
   const last=new Map();const end=good[good.length-1];good.forEach((v,i)=>{if(i>=(head||0)&&i<good.length-(tail||0)&&!(v===end&&v.w<words.length-1))last.set(v.w,v);out.seen.add(words[v.w].k);});
   const J=(v)=>{const W=words[v.w];if(W.skip)return null;const i0=v.h[0],i1=v.h[v.h.length-1];const A=F.ph[i0-1],B=F.ph[i1+1];const near=A&&F.ph[i0].start-A.end<40,nb=B&&B.start-F.ph[i1].end<40;
     const fr=near?A.start:Math.max(0,F.ph[i0].start-6),to=nb?B.end+1:F.ph[i1].end+7;const pre=near?A.p:"",post=nb?B.p:"";
-    const sc=f=>{let s=pre+f+post;return tjNll(F,s,fr,to);};const min=L=>{let b=[1e9,""];L.forEach(f=>{const x=sc(f);if(x<b[0])b=[x,f];});return b;};
+    const sc=f=>{let s=pre+f+post;return tjNll(F,s,fr,to);};// a case vowel that was said has to be the right one: the forms of a stop count only when no vowel was heard at the end
+    const said=/[aiu]$/.test(v.h.map(i=>F.ph[i].p).join(""));const min=L0=>{const full=said?L0.filter(f=>/[aiuAIUں]$/.test(f)):[];const L=full.length?full:L0;let b=[1e9,""];L.forEach(f=>{const x=sc(f);if(x<b[0])b=[x,f];});return b;};
     const heard=v.h.map(i=>F.ph[i].p).join("");
-    if(W.riw){const [q,qf]=min(W.riw[0]),[h,hf]=min(W.riw[1]);if(tjFold(qf)!==tjFold(hf)||qf.length!==hf.length){const l=q-h;out.dbg.push([W.k,"riw",+l.toFixed(1),heard,hf]);if(l>TJ.hafs&&!W.same)return {k:W.k,t:"h",llr:l,heard};}
+    if(W.riw){const [q,qf]=min(W.riw[0]),[h,hf]=min(W.riw[1]);if(qf!==hf){const l=q-h;out.dbg.push([W.k,"riw",+l.toFixed(1),heard,hf]);if(l>TJ.hafs&&!W.same)return {k:W.k,t:"h",llr:l,heard};}
       else out.dbg.push([W.k,"riw=",0,heard]);}
     const forms=W.riw?[...W.riw[0],...W.riw[1],...(W.wasl||[])]:W.forms;const fh=tjFold(heard);
     if(forms.some(f=>tjFold(f)===fh)||(W.wasl&&W.wasl.some(f=>tjFold(f)===fh.replace(/^[ن]?[aiu]/,""))))return null;
@@ -70,7 +71,7 @@ function tjJudge(F,words,tail,head){
 // the expected words of a Qalun passage, from tasmi/ref.json (R = {"s:a": ayah}), tasmi/map.json and the Qalun text (T = ayat of the surah)
 const TJ_MQ=/^([اأ]لم|[اأ]لمص|[اأ]لر|[اأ]لمر|كهيعص|طه|طسم|طس|يس|ص|حم|عسق|ق|ن)$/;
 function tjWords(R,map,T,s,a,a2){const o=[],by={};map.m[s-1].forEach((W,h)=>{const y=R[s+":"+(h+1)];let P=null;W.forEach((v,i)=>{const n=Math.abs(v),q=Math.floor(n/1000);if(!v||q<a||q>a2)return;P=P||y.p.split("|");
-    const w=n%1000-1,k=q+":"+w,riw=map.r[s+":"+k]||null;if(by[k]){by[k].p+=P[i];by[k].riw=null;by[k].skip=true;return;}
+    const w=n%1000-1,k=q+":"+w,riw=tjRiw(map.r[s+":"+k]);if(by[k]){by[k].p+=P[i];by[k].riw=null;by[k].skip=true;return;}
     const x=(T[q-1]||"").split(" ")[w]||"",bare=x.replace(/ٱ/g,"ا").replace(/[^\u0621-\u064a]/g,"").replace(/ـ/g,"");
     const W0={k,p:P[i],riw,forms:[...new Set([P[i],...y.waqf[i],...y.iso[i]])],skip:q<3&&w<2&&TJ_MQ.test(bare)};
     if(/^[\u06de ]*\u0627[\u064e-\u0650]?[\u06ec\u06ea]/.test(x)||/^ء[aiu]ل/.test(P[i]))W0.wasl=[...new Set([...W0.forms,...(riw?[...riw[0],...riw[1]]:[])].filter(f=>/^ء[aiu]/.test(f)).map(f=>f.slice(2)))];
@@ -78,6 +79,8 @@ function tjWords(R,map,T,s,a,a2){const o=[],by={};map.m[s-1].forEach((W,h)=>{con
     // what the engine cannot hear: the sakin haa of وَهْوَ فَهْيَ, and an eased hamza
     if(riw)W0.same=tjDeaf(riw[0],riw[1]);
     o.push(by[k]=W0);});});return o;}
+// النبيء: the engine writes its long vowel as يّ + i
+function tjRiw(r){return r?[[...new Set([...r[0],...r[0].map(f=>f.replace(/Iء/g,"iيiء"))])],r[1]]:null;}
 function tjDeaf(q,h){const z=f=>tjFold(f).replace(/ه[uiء]*(?=[وي])/g,"ه");const hz=f=>z(f).replace(/ء[aiu]?/g,"");const st=f=>z(f).replace(/ء/g,"");
   if(q.some(a=>h.some(b=>z(a)===z(b)&&/ه[وي]/.test(z(a)))))return true;
   const nh=f=>(f.match(/ء/g)||[]).length;return h.some(b=>q.some(a=>nh(a)<nh(b)&&(st(a)===st(b)||hz(a)===hz(b))));}
