@@ -157,7 +157,7 @@ function renderTests(){
                  :`<div class="row-btns"><button class="btn" data-tshow="1">أظهر الجواب</button></div>`);
   }
   el.innerHTML=`<button class="linkbtn" data-go="${HUF()?"stats":"list"}">→ ${HUF()?"المتابعة":"حفظي"}</button><h2 class="page-t">${HUF()?"اختبر نفسك":"اختبر حفظك"}</h2>
-    <div class="chips">${modes.map(([k,n])=>`<button class="chip ${tst.mode===k?"on":""}" data-tmode="${k}">${n}</button>`).join("")}</div>
+    <div class="chips">${modes.map(([k,n])=>`<button class="chip ${tst.mode===k?"on":""}" data-tmode="${k}">${n}</button>`).join("")}<button class="chip" onclick="mbOpen()">🎙 مسابقة بصوتك</button></div>
     ${tst.n?`<p class="meta">النتيجة: ${tst.ok} من ${tst.n}</p>`:""}${body}
     <p class="help" style="text-align:center">${HUF()?"الأسئلة من آيات القرآن كلّه.":"الأسئلة من الآيات التي سجّلتها في «حفظي» فقط."}</p>`;
 }
