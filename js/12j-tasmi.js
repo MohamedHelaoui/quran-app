@@ -30,7 +30,7 @@ function tsPassage(r){let lo=0,hi=0;tsMap[r.s-1].forEach((W,h)=>{if(W.some(v=>{c
 function tsTick(T){if(ts!==T||T.st!=="rec"&&T.st!=="wait"){clearInterval(T.tm);return;}try{const ev=T.ses.evidence();
     if(ev.length===T.evn){if(T.mb&&T.pos===T.seq.length-1&&Date.now()-T.te>2000)tsStop();return;}T.te=Date.now();   // a question ends by itself, two seconds after its last word
     // on a slow device many sounds come at once: they are followed a few at a time, or the voice is lost
-    const add=[];for(let e=T.evn;e<ev.length;){e=Math.min(ev.length,e+8);const r=tjTrack(tjLast(ev.slice(Math.max(0,e-80),e),60),T.words,T.pos,T.pf);T.pf=r.pf;T.pos=r.pos;add.push(...r.add);}T.evn=ev.length;
+    const add=[];for(let e=T.evn;e<ev.length;){e=Math.min(ev.length,e+8);const r=tjTrack(tjLast(ev.slice(Math.max(0,e-80),e),60),T.words,T.pos,T.pf);T.pf=r.pf;T.pos=r.pos;add.push(...r.add);if(r.add.length)T.slip=-1;else if(r.slip>=0)T.slip=r.slip;}T.evn=ev.length;tsSlip();
     if(!add.length)return;add.forEach(w=>T.seen.add(T.seq[w]));tsPaint();const n=Date.now();if(n-T.jt>1500){T.jt=n;setTimeout(()=>{if(ts===T&&T.st==="rec")tsLive(T);},0);}}catch(e){console.error("tasmi",e);}}
 // while reading: judge the last words only (the whole reading is judged again at the end)
 function tsLive(T){try{const ev=T.ses.evidence(),w0=Math.max(0,T.pos-45);T.at.push([T.pos,ev.length]);const z=T.at.filter(x=>x[0]<=w0).pop();const from=Math.max(0,ev.length-1100,w0&&z?z[1]-20:0);const j=tjJudge(tjFrames(ev.slice(from),tsTok),T.words.slice(w0,T.pos+1),2,from||w0?2:0);
@@ -77,6 +77,8 @@ function tsCls0(k,t,i){if(t)return t==="o"?"ts-o":t==="h"?"ts-hf":t==="m"?"ts-c"
 function tsTextHTML(){const r=ts?ts.r:tsR;const B=tsBadAt();let h="";
   for(let a=r.a;a<=r.a2;a++){const {words,num}=ayaParts(Q.t[r.s-1][a-1]);h+=words.map((x,w)=>`<span class="tsw ${ts&&ts.idx.has(a+":"+w)?tsCls(a+":"+w,B):""}" data-ts="${a}:${w}">${esc(x)}</span>`).join(" ")+`<span class="anum">${esc(num)}</span> `;}
   return `<div class="mushaf m-box ts-box"><div class="m-text">${h}</div></div>`;}
+// he went into a like ayah further on: he is told where he is, without the word that comes next
+function tsSlip(){const e=document.getElementById("tsSl"),on=ts&&ts.st==="rec"&&ts.slip>=0&&ts.pos>=0;if(!e)return;const a=k=>k.split(":")[0],x=on?`هذه من الآية ${a(ts.seq[ts.slip])}، وأنت في الآية ${a(ts.seq[ts.pos])}`:"";if(e.textContent!==x)e.textContent=x;}
 function tsPaint(){if(!ts||view!=="tasmi")return;const B=tsBadAt();document.querySelectorAll("#v-tasmi [data-ts]").forEach(s=>{if(ts.idx.has(s.dataset.ts))s.className="tsw "+tsCls(s.dataset.ts,B);});
   const n=document.getElementById("tsN");if(n)n.textContent=tsCount();
   const cur=ts.seq[ts.pos];if(cur&&ts.st==="rec"){const el=document.querySelector(`#v-tasmi [data-ts="${cur}"]`);if(el){const y=el.getBoundingClientRect();if(y.bottom>window.innerHeight*.68||y.top<60)window.scrollBy({top:y.top-window.innerHeight*.35,behavior:"smooth"});}}}
@@ -109,7 +111,7 @@ function tsResHTML(){const L=tsNotes().map(b=>[b.id,b]);
     ${ts.ev&&ts.ev.length?`<div class="ts-dg"><button class="linkbtn sm" id="tsDg">ملف التشخيص</button><span class="meta">لتحسين الدقة: فيه الحروف التي سُمعت والحكم عليها، دون صوتك.</span></div>`:""}
   </div>`;}
 function tsLoadHTML(){return `${tsEng?"":tsLd?`<div class="card" role="status">جارٍ تحضير التسميع… <b id="tsPct">${tsPct}</b></div>`:`<div class="card"><b>تحميل التسميع</b><p class="help">يُحمَّل مرة واحدة (نحو 45 ميغابايت على الهاتف، و90 على الحاسوب) ثم يبقى على جهازك. صوتك لا يخرج من الجهاز.</p><button class="btn" id="tsDl">⬇️ حمّل</button></div>`}`;}
-function tsRunHTML(){return `<button class="tk-dec" id="tsPeek" ${ts.st!=="rec"?"disabled":""}>ذكّرني</button><button class="tk-inc ts-stop" id="tsEnd" ${ts.st==="end"?"disabled":""}><span class="tk-l">${ts.st==="wait"?"جارٍ فتح الميكروفون…":ts.st==="end"?"جارٍ إنهاء التصحيح…":"⏹ أنهيت"}</span><span class="ts-n" id="tsN">${tsCount()}</span><i class="ts-lv"><i id="tsLv"></i></i></button>`;}
+function tsRunHTML(){return `<span class="ts-sl" id="tsSl" role="status"></span><button class="tk-dec" id="tsPeek" ${ts.st!=="rec"?"disabled":""}>ذكّرني</button><button class="tk-inc ts-stop" id="tsEnd" ${ts.st==="end"?"disabled":""}><span class="tk-l">${ts.st==="wait"?"جارٍ فتح الميكروفون…":ts.st==="end"?"جارٍ إنهاء التصحيح…":"⏹ أنهيت"}</span><span class="ts-n" id="tsN">${tsCount()}</span><i class="ts-lv"><i id="tsLv"></i></i></button>`;}
 function tsTabsHTML(){return `<div class="seg-ctl ts-tabs" role="group" aria-label="نوع التسميع">${[["p","تسميع مقطع"],["mb","مسابقة"],["old","السابقة"]].map(([k,n])=>`<button data-tstab="${k}" class="${tsTab===k?"on":""}" aria-pressed="${tsTab===k}">${n}</button>`).join("")}</div>`;}
 // the buttons shared by the passage and the test
 function tsBind(el){const on=(i,f)=>{const b=document.getElementById(i);if(b)b.onclick=f;};

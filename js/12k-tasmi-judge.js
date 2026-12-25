@@ -57,6 +57,8 @@ function tjAlign(ph,words){
 // the heard sounds as Arabic letters, to show the reciter what was heard
 function tjText(ph){const H={a:"\u064e",i:"\u0650",u:"\u064f",A:"\u064eا",I:"\u0650ي",U:"\u064fو"};let o="",v=true;ph.forEach((p,i)=>{const c=p.p;if(v&&H[c]&&!"aiu".includes(c))o+="ا";o+=H[c]||(c==="ں"?"ن":c);v=!!p.bar;if(p.bar&&i<ph.length-1)o+=" ";});
   return o.replace(/(^| )ء(?=[\u064e\u064f])/g,"$1أ").replace(/(^| )ء(?=\u0650)/g,"$1إ").replace(/أ\u064eا/g,"آ");}
+// نُشُراً: the engine learned from Hafs and writes بُشْراً, but the damma of the shin stays in the sound under what it wrote (0.2 to 0.4 when it was said, below 0.01 in a real بُشْراً)
+function tjNushur(F,v){const i=v.h.find(i=>F.ph[i].p==="ش"&&F.ph[i+1]),n=F.ph[i+1];if(i===undefined||n.p!=="ر")return false;for(let t=F.ph[i].end+1;t<n.start;t++){const R=F.rows[t];if(R&&Math.max(R[F.id.u],R[F.id.U])>Math.log(.08))return true;}return false;}
 // how well a run of sounds fits somewhere inside a string of expected sounds (cost per sound): a run that does is a repeated or false start
 function tjFit(run,str){const E=[...str];let c=new Float32Array(E.length+1);for(const p of run){const n=new Float32Array(E.length+1);n[0]=c[0]+.9;for(let j=1;j<=E.length;j++)n[j]=Math.min(c[j]+.9,c[j-1]+TJ_C(E[j-1],p.p),n[j-1]+.9);c=n;}return Math.min(...c)/run.length;}
 const tjStr=ph=>ph.map(p=>p.p).join("");
@@ -90,7 +92,7 @@ function tjHome(F,words,vis){const ok=v=>v.m>=Math.max(1,(v.m+v.del)*.5),hs=v=>t
   const D=TJ.side;let moved=false;for(let i=1;i<L.length;i++){const m=L[i-1].w;if(Math.abs(L[i].w-m)<=D)continue;let j=i;while(j<L.length&&Math.abs(L[j].w-m)>D&&j-i<40)j++;
     if(j>=L.length||j-i>=40)continue;                                                                // he did not come back
     if(Math.abs(L[j].w-L[j-1].w)<=3)continue;                                                        // went back and read on to here
-    const T=L.slice(i,j);if(T[0].w>m&&!T.every(v=>L.slice(j).some(x=>x.w===v.w)))continue;           // read there, and not again
+    const T=L.slice(i,j),Z=L.slice(j),far=Math.max(...T.map(v=>v.w));if(T[0].w>m&&Z.some(x=>x.w>far)&&!T.every(v=>Z.some(x=>x.w===v.w)))continue;           // read there for good: he went past it later without reading it again
     const i0=T[0].h[0],i1=T[T.length-1].h[T[T.length-1].h.length-1]+1,w0=Math.max(0,m-20),w1=Math.min(words.length,m+12);
     const N=tjAlign(F.ph.slice(i0,i1),words.slice(w0,w1)).filter(v=>ok(v)&&v.h.length).map(v=>({...v,w:v.w+w0,h:v.h.map(x=>x+i0)})).filter(v=>fit(v)<=.3);
     L.splice(i,j-i,...N);i+=N.length;moved=true;}
@@ -110,7 +112,7 @@ function tjJudge(F,words,tail,head){
     const sc=f=>{let s=pre+f+post;return tjNll(F,s,fr,to);};// a case vowel that was said has to be the right one: the forms of a stop count only when no vowel was heard at the end
     const said=/[aiu]$/.test(v.h.map(i=>F.ph[i].p).join(""));const min=L0=>{const L=said?L0.filter((f,i)=>!i||!L0.some(g=>g.length===f.length+1&&g.startsWith(f)&&/[aiu]$/.test(g))):L0;let b=[1e9,""];L.forEach(f=>{const x=sc(f);if(x<b[0])b=[x,f];});return b;};
     const heard=v.h.map(i=>F.ph[i].p).join("");
-    if(W.riw){const [q,qf]=min(W.riw[0]),[h,hf]=min(W.riw[1]);if(qf!==hf){const l=q-h;out.dbg.push([W.k,"riw",+l.toFixed(1),heard,hf]);if(l>TJ.hafs&&!W.same)return {k:W.k,t:"h",llr:l,heard,say:tjText(v.h.map(i=>F.ph[i]))};}
+    if(W.riw){const [q,qf]=min(W.riw[0]),[h,hf]=min(W.riw[1]);if(qf!==hf){const l=q-h;out.dbg.push([W.k,"riw",+l.toFixed(1),heard,hf]);if(l>TJ.hafs&&!W.same&&!(/^نuشu/.test(W.riw[0][0])&&tjNushur(F,v)))return {k:W.k,t:"h",llr:l,heard,say:tjText(v.h.map(i=>F.ph[i]))};}
       else out.dbg.push([W.k,"riw=",0,heard]);}
     const forms=W.riw?[...W.riw[0],...W.riw[1],...(W.wasl||[])]:W.forms;const fh=tjFold(heard);
     if(forms.some(f=>/[aiu][نں]$/.test(f)&&tjFold(f.slice(0,-1))===fh))return null;      // tanween merged into the next word
@@ -186,8 +188,8 @@ function tjJudge(F,words,tail,head){
 // ---- following the reciter: which words were really said ----
 // The engine's own position runs ahead and leaps to a like passage further on, which would show words that were not said yet.
 // Here a word counts only when its own sounds were heard, in order. ph = the last sounds; pos = the last word reached; pf = the frame where it ended.
-// The next word needs only itself; a word a little further needs its neighbour too; a leap needs five words in a row.
-function tjTrack(ph,words,pos,pf){const add=[];if(!ph.length)return {pos,pf,add};
+// The next word needs only itself; a word a little further needs its neighbour too; a leap needs five words in a row, and twelve when it is far (slip: the place he slipped to, before the twelve).
+function tjTrack(ph,words,pos,pf){const add=[];let slip=-1;if(!ph.length)return {pos,pf,add};
   const N=words.length,rd=(lo,hi)=>{const W=words.slice(lo,hi);let n=0;const en=W.map(w=>n+=w.p.length);const vis=tjAlign(ph,W);
     return vis.map((v,i)=>{const w=W[v.w];if(!v.h.length)return null;const h=v.h.map(j=>ph[j].p).join(""),L=[...new Set([w.p,...w.forms,...(w.wasl||[]),...(w.riw?[...w.riw[0],...w.riw[1]]:[])])];
       const c=Math.min(...L.map(f=>tjEdit(f,h)/f.length));const left=en[v.w]-1-v.e,whole=i<vis.length-1||left<1||(left===1&&w.p.length>4)||L.some(f=>f.length>2&&tjEdit(f,h)<.2);
@@ -197,8 +199,10 @@ function tjTrack(ph,words,pos,pf){const add=[];if(!ph.length)return {pos,pf,add}
   V.forEach((v,i)=>{if(!v.ok||v.s<pf)return;const nx=V[i+1],pv=V[i-1];const pair=nx&&nx.ok&&nx.w===v.w+1&&nx.a-v.b<3&&nx.n+v.n>=7;
     if(v.w<=pos)add.push(v.w);else if(v.w===pos+1){if((pv&&pv.ok&&pv.w===pos&&v.a-pv.b<3)||v.n>=5||pair||(pos<0&&i===0))take(v);}else if(pair)take(v);});
   if(!add.length&&ph.length>=20){const P=ph.slice(-20);if(tjFit(P,words.slice(Math.max(0,pos-30),pos+5).map(w=>w.p).join(""))>.25){const G=rd(Math.max(0,pos-30),Math.min(N,pos+400));let j=G.length-1;if(j>=0&&!G[j].ok)j--;let i=j;while(i>0&&G[i].ok&&G[i-1].ok&&G[i-1].w===G[i].w-1&&G[i-1].s>=pf)i--;
-      if(j-i>=4&&G[i].ok&&G[i].w>pos&&G.slice(i,j+1).reduce((x,v)=>x+v.n,0)>=20)for(;i<=j;i++)take(G[i]);}}
-  return {pos,pf,add};}
+      const n=G.slice(i,j+1).reduce((x,v)=>x+v.n,0);if(j-i>=4&&G[i].ok&&G[i].w>pos&&n>=20){
+        // the words of a like ayah far ahead are most often a slip: he is told, and followed there only when he goes on reading
+        if(G[i].w-pos<=25||(j-i>=11&&n>=45))for(;i<=j;i++)take(G[i]);else slip=G[j].w;}}}
+  return {pos,pf,add,slip};}
 // the sounds of the last cells, for tjTrack
 function tjLast(ev,n){const o=[];for(let i=ev.length-1;i>=0&&o.length<n;i--)for(let j=ev[i].phonemes.length-1;j>=0;j--)if(ev[i].phonemes[j].p!=="|")o.push(ev[i].phonemes[j]);return o.reverse();}
 // the expected words of a Qalun passage, from tasmi/ref.json (R = {"s:a": ayah}), tasmi/map.json and the Qalun text (T = ayat of the surah)
