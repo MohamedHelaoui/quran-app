@@ -8,7 +8,7 @@ const tlPipe=(x,s)=>new Response(new Blob([x]).stream().pipeThrough(s));
 async function tlZip(s){return typeof CompressionStream==="undefined"?s:tlPipe(s,new CompressionStream("gzip")).arrayBuffer();}
 async function tlUnzip(x){return typeof x==="string"?x:tlPipe(x,new DecompressionStream("gzip")).text();}
 const tlWho=()=>sbUser?sbUser.id:"";   // each account sees its own recitations
-function tlMeta(T,at){return {id:at,r:T.r,n:T.seq.length,h:T.seen.size,c:tsNotes(T).length,mb:!!T.mb,u:tlWho(),log:[...T.log],no:T.no||[],pk:[...(T.pk||[])]};}
+function tlMeta(T,at){return {id:at,r:T.r,n:T.seq.length,h:T.seen.size,t:tsSpent(T),c:tsNotes(T).length,mb:!!T.mb,u:tlWho(),log:[...T.log],no:T.no||[],pk:[...(T.pk||[])]};}
 async function tlPut(m,str){const z=await tlZip(str);await tlTx("readwrite",(M,D)=>{M.put(m);D.put(z,m.id);});
   const L=(await tlTx("readonly",M=>M.getAll())).sort((a,b)=>b.id-a.id);if(L.length>TL_MAX)await tlTx("readwrite",(M,D)=>{L.slice(TL_MAX).forEach(x=>{M.delete(x.id);D.delete(x.id);});});tlL=null;}
 function tlSave(T){if(!T.seen.size||!T.ev||!T.ev.length)return;const s=tsDiag(T);T.id=Date.now();tlPut(tlMeta(T,T.id),s).catch(e=>{T.id=0;console.error("tasmi",e);toast("تعذّر حفظ التسميع على هذا الجهاز");});}
@@ -16,7 +16,7 @@ function tlSave(T){if(!T.seen.size||!T.ev||!T.ev.length)return;const s=tsDiag(T)
 function tlMark(T){if(!T.id)return;tlL=null;const m=tlMeta(T,T.id);tlTx("readwrite",M=>{const q=M.get(T.id);q.onsuccess=()=>{if(q.result)M.put({...m,mb:q.result.mb});};}).catch(e=>console.error("tasmi",e));}
 function tlRun(d,m){const words=tjWords(tsRef,tsMapD,Q.t[d.r.s-1],d.r.s,d.r.a,d.r.a2),seq=words.map(w=>w.k);
   const ev=d.ev.map(e=>({frameMs:e.ms,phonemes:e.ph.map(([p,start,end,conf])=>({p,start,end,conf})),posteriors:e.k?{k:e.k,startFrame:e.s,nFrames:e.nf,ids:e.ids,probs:e.pr}:undefined}));
-  const T={id:m.id,words,r:{...d.r},st:"done",seq,idx:new Map(seq.map((k,i)=>[k,i])),seen:new Set(),bad:new Map(),ext:[],pos:-1,peek:-1,log:new Set(m.log||[]),no:[...(m.no||[])],hint:0,pk:new Set((m.pk||d.pk||[]).filter(k=>seq.includes(k))),ses:{evidence:()=>ev}};
+  const T={id:m.id,words,r:{...d.r},st:"done",seq,idx:new Map(seq.map((k,i)=>[k,i])),seen:new Set(),bad:new Map(),ext:[],pos:-1,peek:-1,log:new Set(m.log||[]),no:[...(m.no||[])],hint:0,dur:m.t||0,pk:new Set((m.pk||d.pk||[]).filter(k=>seq.includes(k))),ses:{evidence:()=>ev}};
   tsFinal(T);T.ses=null;T.no.forEach(x=>{if(/^[xc]/.test(x))T.ext=T.ext.filter(e=>e.t+e.k!==x);else if(T.idx.has(x)){T.seen.add(x);T.bad.delete(x);}});return T;}
 async function tlOpen(id){if(tlBusy)return;tlBusy="جارٍ الفتح…";renderTasmi();
   try{const [m,z]=[await tlTx("readonly",M=>M.get(id)),await tlTx("readonly",(M,D)=>D.get(id))];const d=JSON.parse(await tlUnzip(z));await tsData();await new Promise(r=>setTimeout(r,30));const T=tlRun(d,m);
@@ -31,7 +31,7 @@ function tlWhen(id){try{return new Date(id).toLocaleString("ar-u-nu-latn",{day:"
 function tlRender(el){if(!tlL&&!tlBusy)tlTx("readonly",M=>M.getAll()).then(L=>{tlL=L.filter(x=>(x.u||"")===tlWho()).sort((a,b)=>b.id-a.id);}).catch(e=>{console.error("tasmi",e);tlL=[];}).then(()=>{if(view==="tasmi"&&tsTab==="old"&&!ts)renderTasmi();});
   el.innerHTML=`<div class="tk-top"><button class="icon-nav" id="tsBack" aria-label="رجوع">→</button><div class="grow"><div class="tk-t">التسميع <span class="ts-beta">تجريبي</span></div><div class="meta">التسميعات السابقة</div></div></div>${tsTabsHTML()}
     ${tlBusy?`<div class="card" role="status">${tlBusy}</div>`:!tlL?`<p class="help">جارٍ التحميل…</p>`:!tlL.length?`<div class="card"><b>لا تسميعات محفوظة بعد</b><p class="help" style="margin:4px 0 0">كل تسميع تُنهيه يُحفظ هنا مع ملاحظاته.</p></div>`
-      :`<div class="card">${tlL.map(m=>`<div class="ts-it tl-it"><button class="tl-o grow" data-tlo="${m.id}"><b>${esc(SURAHS[m.r.s-1][0])} ${m.r.a}–${m.r.a2}</b><span class="meta">${esc(tlWhen(m.id))}${m.mb?" · مسابقة":""}</span><span class="meta">سُمع ${m.h} من ${m.n} كلمة · ${m.c?"ملاحظات: "+m.c:"دون ملاحظات"}</span></button><button class="btn ghost sm" data-tlx="${m.id}">${tlAsk===m.id?"تأكيد الحذف":"احذف"}</button></div>`).join("")}</div>`}
+      :`<div class="card">${tlL.map(m=>`<div class="ts-it tl-it"><button class="tl-o grow" data-tlo="${m.id}"><b>${esc(SURAHS[m.r.s-1][0])} ${m.r.a}–${m.r.a2}</b><span class="meta">${esc(tlWhen(m.id))}${m.t?" · ⏱ "+tsTime(m.t):""}${m.mb?" · مسابقة":""}</span><span class="meta">سُمع ${m.h} من ${m.n} كلمة · ${m.c?"ملاحظات: "+m.c:"دون ملاحظات"}</span></button><button class="btn ghost sm" data-tlx="${m.id}">${tlAsk===m.id?"تأكيد الحذف":"احذف"}</button></div>`).join("")}</div>`}
     ${tlBusy?"":`<p class="help">تبقى على هذا الجهاز وحده (آخر ${TL_MAX})، وفيها الحروف التي سُمعت، دون صوتك.</p><label class="btn ghost sm tl-f">افتح ملف تشخيص<input type="file" id="tlF" accept=".json,application/json"></label>`}`;
   document.getElementById("tsBack").onclick=()=>{tsTab="p";setView("mushaf");};
   el.querySelectorAll("[data-tlo]").forEach(b=>b.onclick=()=>{tlAsk=0;tlOpen(+b.dataset.tlo);});
