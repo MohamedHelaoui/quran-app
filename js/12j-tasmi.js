@@ -9,10 +9,13 @@ let tsEng=null, tsLib=null, tsMap=null, tsMapD=null, tsRef=null, tsTok=null, tsL
 let ts=null, tsBackTk=null, tsLock=null;
 function tsReadyBefore(){try{return localStorage.getItem("quran-ts")==="1";}catch(e){return false;}}
 const tsU=p=>new URL(p,document.baseURI).href;
+// the expected sounds: enough to judge a kept recitation, without the engine
+let tsDt=null;
+function tsData(){if(tsDt)return tsDt;const J=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(u+" "+r.status);return r.json();});
+  tsDt=Promise.all([J("tasmi/ref.json"),J("tasmi/map.json"),loadQ()]).then(([ref,map])=>{tsMap=map.m;tsMapD=map;tsTok=tjTokens(ref);tsRef={};ref.ayahs.forEach(y=>tsRef[y.s+":"+y.a]=y);return ref;});tsDt.catch(()=>{tsDt=null;});return tsDt;}
 function tsLoad(){
   if(tsEng) return Promise.resolve(tsEng); if(tsLd) return tsLd; tsErr="";tsPct="";
-  const J=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(u+" "+r.status);return r.json();});
-  tsLd=Promise.all([import(tsU("vendor/tilawa/tilawa.mjs")),J("tasmi/ref.json"),J("tasmi/map.json"),loadQ()]).then(([lib,ref,map])=>{tsLib=lib;tsMap=map.m;tsMapD=map;tsTok=tjTokens(ref);tsRef={};ref.ayahs.forEach(y=>tsRef[y.s+":"+y.a]=y);
+  tsLd=Promise.all([import(tsU("vendor/tilawa/tilawa.mjs")),tsData()]).then(([lib,ref])=>{tsLib=lib;
     return lib.createTilawa({reference:ref,telemetry:false,tier:"lite",wordVerifier:false,recordEvidence:true,wasmPaths:TS_WASM,
       onProgress:p=>{const t=p.stage==="model"?Math.round(100*p.fraction)+"%":"";if(t!==tsPct){tsPct=t;const e=document.getElementById("tsPct");if(e)e.textContent=t;}}});
   }).then(e=>{tsEng=e;tsLd=null;try{localStorage.setItem("quran-ts","1");}catch(_){}if(view==="tasmi")renderTasmi();return e;})
@@ -38,7 +41,7 @@ function tsFinal(T){try{T.ev=T.ses.evidence().slice();const j=tjJudge(tjFrames(T
   // green is only for what the judge itself heard: the words between the first and the last heard, less those left out or replaced
   if(j.span){const [p,q]=j.span.map(k=>T.idx.get(k));T.seen=new Set(T.seq.filter((k,i)=>j.seen.has(k)||(i>=p&&i<=q&&!/[or]/.test(T.bad.get(k)||""))));}else j.seen.forEach(k=>T.seen.add(k));}catch(e){console.error("tasmi",e);}}
 // «ملف التشخيص»: the sounds the engine heard and the verdicts (no audio), to tune the judge. Sent nowhere; the user saves or shares the file.
-function tsDiag(){const T=ts,j=T.j||{bad:[],dbg:[]},r3=x=>Math.round(x*1000)/1000;const ap=(document.querySelector('script[src*="12j-tasmi"]')||{}).src||"";
+function tsDiag(T=ts){const j=T.j||{bad:[],dbg:[]},r3=x=>Math.round(x*1000)/1000;const ap=(document.querySelector('script[src*="12j-tasmi"]')||{}).src||"";
   return JSON.stringify({f:"tasmi-diag",v:1,app:(ap.match(/v(\d+)/)||[])[1]||"",date:new Date().toISOString(),ua:navigator.userAgent,r:T.r,TJ,n:T.seq.length,seen:[...T.seen],bad:j.bad,ext:j.ext||[],dbg:j.dbg,no:T.no||[],
     ev:(T.ev||[]).map(e=>({ms:e.frameMs,ph:e.phonemes.map(p=>[p.p,p.start,p.end,r3(p.conf||0)]),k:e.posteriors?e.posteriors.k:0,s:e.posteriors?e.posteriors.startFrame:0,nf:e.posteriors?e.posteriors.nFrames:0,ids:e.posteriors?[...e.posteriors.ids]:[],pr:e.posteriors?Array.from(e.posteriors.probs,r3):[]}))});}
 function tsSaveDiag(){const name=`tasmi-${ts.r.s}-${ts.r.a}-${ts.r.a2}.json`;const file=new File([tsDiag()],name,{type:"application/json"});
@@ -46,7 +49,8 @@ function tsSaveDiag(){const name=`tasmi-${ts.r.s}-${ts.r.a}-${ts.r.a2}.json`;con
   let sh=false;try{sh=matchMedia("(pointer:coarse)").matches&&navigator.canShare&&navigator.canShare({files:[file]});}catch(e){}
   if(sh)navigator.share({files:[file]}).catch(e=>{if(!e||e.name!=="AbortError")dl();});else dl();}
 // neighbouring words left out are one note
-function tsNotes(){const o=[];[...ts.bad.keys()].sort((a,b)=>ts.idx.get(a)-ts.idx.get(b)).forEach(k=>{const t=ts.bad.get(k),p=o[o.length-1];if((t==="o"||t==="r")&&p&&p.t===t&&(ts.say&&ts.say.get(k)||"")===(p.say||"")&&ts.idx.get(k)===ts.idx.get(p.ks[p.ks.length-1])+1)p.ks.push(k);else o.push({id:k,t,ks:[k],say:ts.say&&ts.say.get(k)||""});});
+const tsNow=()=>ts;
+function tsNotes(T){const ts=T||tsNow();const o=[];[...ts.bad.keys()].sort((a,b)=>ts.idx.get(a)-ts.idx.get(b)).forEach(k=>{const t=ts.bad.get(k),p=o[o.length-1];if((t==="o"||t==="r")&&p&&p.t===t&&(ts.say&&ts.say.get(k)||"")===(p.say||"")&&ts.idx.get(k)===ts.idx.get(p.ks[p.ks.length-1])+1)p.ks.push(k);else o.push({id:k,t,ks:[k],say:ts.say&&ts.say.get(k)||""});});
   ts.ext.forEach(x=>o.push({id:x.t+x.k,t:x.t,ks:x.ks||[x.k],say:x.heard,om:x.om}));return o.sort((a,b)=>ts.idx.get(a.ks[0])-ts.idx.get(b.ks[0]));}
 function tsStart(q){   // q = a question of the test (js/12l-musabaqa.js): its opening words are shown, the rest is hidden
   const r=tsR;if(!tsEng||!r)return;let prep;try{prep=tsLib.prepareMicrophone();}catch(e){tsMicErr(e);return;}   // inside the tap (iPhone/iPad)
@@ -61,7 +65,7 @@ function tsStart(q){   // q = a question of the test (js/12l-musabaqa.js): its o
 function tsMicErr(e){ts=null;tsWake(false);console.error("tasmi",e);tsErr=e&&e.reason==="denied"?"لم يُسمح للتطبيق بالميكروفون. اسمح به من إعدادات المتصفح ثم أعد المحاولة.":"تعذّر تشغيل الميكروفون.";renderTasmi();}
 function tsStop(quiet){const T=ts;tsWake(false);if(!T||T.st==="end"||T.st==="done")return;
   if(quiet){T.st="done";if(ts===T)ts=null;if(T.mic)T.mic.stop().then(()=>T.ses.dispose()).catch(()=>{});return;}
-  T.st="end";renderTasmi();const fin=()=>{if(ts===T)tsFinal(T);if(T.ses)T.ses.dispose();if(ts!==T)return;T.st="done";renderTasmi();window.scrollTo(0,0);};
+  T.st="end";renderTasmi();const fin=()=>{if(ts===T)tsFinal(T);if(T.ses)T.ses.dispose();if(ts===T)tlSave(T);if(ts!==T)return;T.st="done";renderTasmi();window.scrollTo(0,0);};
   (T.mic?T.mic.stop():Promise.resolve()).then(fin,fin);}
 function tsWake(on){try{if(on&&navigator.wakeLock)navigator.wakeLock.request("screen").then(l=>{if(ts&&ts.st==="rec")tsLock=l;else l.release();}).catch(()=>{});else if(!on&&tsLock){tsLock.release().catch(()=>{});tsLock=null;}}catch(e){}}
 function tsBadAt(){return ts?ts.bad:new Map();}
@@ -103,7 +107,7 @@ function tsResHTML(){const L=tsNotes().map(b=>[b.id,b]);
   </div>`;}
 function tsLoadHTML(){return `${tsEng?"":tsLd?`<div class="card" role="status">جارٍ تحضير التسميع… <b id="tsPct">${tsPct}</b></div>`:`<div class="card"><b>تحميل التسميع</b><p class="help">يُحمَّل مرة واحدة (نحو 45 ميغابايت على الهاتف، و90 على الحاسوب) ثم يبقى على جهازك. صوتك لا يخرج من الجهاز.</p><button class="btn" id="tsDl">⬇️ حمّل</button></div>`}`;}
 function tsRunHTML(){return `<button class="tk-dec" id="tsPeek" ${ts.st!=="rec"?"disabled":""}>ذكّرني</button><button class="tk-inc ts-stop" id="tsEnd" ${ts.st==="end"?"disabled":""}><span class="tk-l">${ts.st==="wait"?"جارٍ فتح الميكروفون…":ts.st==="end"?"جارٍ إنهاء التصحيح…":"⏹ أنهيت"}</span><span class="ts-n" id="tsN">${tsCount()}</span><i class="ts-lv"><i id="tsLv"></i></i></button>`;}
-function tsTabsHTML(){return `<div class="seg-ctl ts-tabs" role="group" aria-label="نوع التسميع">${[["p","تسميع مقطع"],["mb","مسابقة"]].map(([k,n])=>`<button data-tstab="${k}" class="${tsTab===k?"on":""}" aria-pressed="${tsTab===k}">${n}</button>`).join("")}</div>`;}
+function tsTabsHTML(){return `<div class="seg-ctl ts-tabs" role="group" aria-label="نوع التسميع">${[["p","تسميع مقطع"],["mb","مسابقة"],["old","السابقة"]].map(([k,n])=>`<button data-tstab="${k}" class="${tsTab===k?"on":""}" aria-pressed="${tsTab===k}">${n}</button>`).join("")}</div>`;}
 // the buttons shared by the passage and the test
 function tsBind(el){const on=(i,f)=>{const b=document.getElementById(i);if(b)b.onclick=f;};
   on("tsDl",()=>{tsLoad();renderTasmi();}); on("tsEnd",()=>tsStop()); on("tsDg",tsSaveDiag);
@@ -114,27 +118,28 @@ function tsBind(el){const on=(i,f)=>{const b=document.getElementById(i);if(b)b.o
 function tsActBind(el){const again=b=>{const w=b.closest(".ts-pop")&&document.querySelector("#v-tasmi .ts-on"),k=w&&w.dataset.ts,y=w&&w.getBoundingClientRect().top;renderTasmi();if(k){const n=document.querySelector(`#v-tasmi [data-ts="${k}"]`);if(n){window.scrollBy(0,n.getBoundingClientRect().top-y);n.focus({preventScroll:true});}}};
   el.querySelectorAll("[data-tslog]").forEach(b=>b.onclick=()=>{const id=b.dataset.tslog,m=tsNotes().find(x=>x.id===id);if(!m)return;
     if(m.ks.length>5)[...new Set(m.ks.map(k=>+k.split(":")[0]))].forEach(a=>addMistake(ts.r.s,a,null));else m.ks.forEach(k=>{const [a,w]=k.split(":").map(Number);addMistake(ts.r.s,a,w);});
-    ts.log.add(id);again(b);toast("سُجّل في الأخطاء");});
-  el.querySelectorAll("[data-tsno]").forEach(b=>b.onclick=()=>{const m=tsNotes().find(x=>x.id===b.dataset.tsno);if(m&&/[xc]/.test(m.t)){(ts.no=ts.no||[]).push(m.id);ts.ext=ts.ext.filter(x=>x.t+x.k!==m.id);}else if(m){(ts.no=ts.no||[]).push(...m.ks);m.ks.forEach(k=>{ts.seen.add(k);ts.bad.delete(k);});}again(b);});}
+    ts.log.add(id);tlMark(ts);again(b);toast("سُجّل في الأخطاء");});
+  el.querySelectorAll("[data-tsno]").forEach(b=>b.onclick=()=>{const m=tsNotes().find(x=>x.id===b.dataset.tsno);if(m&&/[xc]/.test(m.t)){(ts.no=ts.no||[]).push(m.id);ts.ext=ts.ext.filter(x=>x.t+x.k!==m.id);}else if(m){(ts.no=ts.no||[]).push(...m.ks);m.ks.forEach(k=>{ts.seen.add(k);ts.bad.delete(k);});}tlMark(ts);again(b);});}
 function renderTasmi(){const el=document.getElementById("v-tasmi");
   if(!Q){el.innerHTML=`<p class="help">جارٍ التحميل…</p>`;loadQ().then(()=>{if(view==="tasmi")renderTasmi();}).catch(()=>{el.innerHTML=`<p class="help">تعذّر تحميل المصحف.</p>`;});return;}
   if(!tsEng&&!tsLd&&!tsErr&&tsReadyBefore())tsLoad();
   if(tsTab==="mb"){mbRender(el);return;}
+  if(tsTab==="old"&&!ts){tlRender(el);return;}const old=tsTab==="old";
   if(!tsR){const [s,a,a2]=tsPage(mPage);tsR={s,a,a2};}
   const r=ts?ts.r:tsR,L=lastAya(r.s),run=ts&&ts.st!=="done";
-  el.innerHTML=`<div class="tk-top"><button class="icon-nav" id="tsBack" aria-label="رجوع">→</button><div class="grow"><div class="tk-t">التسميع <span class="ts-beta">تجريبي</span></div><div class="meta">سورة ${esc(SURAHS[r.s-1][0])} ${r.a}–${r.a2} · قالون</div></div></div>
-    ${run?"":tsTabsHTML()+`<div class="card ts-set"><div class="tk-row"><select id="tsS" aria-label="السورة">${surOpts(r.s)}</select></div><div class="tk-row"><label class="meta">من آية <input type="number" id="tsA" min="1" max="${L}" value="${r.a}"></label><label class="meta">إلى آية <input type="number" id="tsA2" min="1" max="${L}" value="${r.a2}"></label></div>
+  el.innerHTML=`<div class="tk-top"><button class="icon-nav" id="tsBack" aria-label="رجوع">→</button><div class="grow"><div class="tk-t">التسميع <span class="ts-beta">تجريبي</span></div><div class="meta">سورة ${esc(SURAHS[r.s-1][0])} ${r.a}–${r.a2} · قالون${old&&ts.id?" · "+esc(tlWhen(ts.id)):""}</div></div></div>
+    ${run||old?"":tsTabsHTML()+`<div class="card ts-set"><div class="tk-row"><select id="tsS" aria-label="السورة">${surOpts(r.s)}</select></div><div class="tk-row"><label class="meta">من آية <input type="number" id="tsA" min="1" max="${L}" value="${r.a}"></label><label class="meta">إلى آية <input type="number" id="tsA2" min="1" max="${L}" value="${r.a2}"></label></div>
       <label class="setting" style="cursor:pointer;margin-top:8px"><span class="meta" style="color:var(--ink)">أخفِ الآيات، وتظهر الكلمات حين أقرؤها</span><input type="checkbox" id="tsHide" ${tsHide?"checked":""} style="width:22px;height:22px;flex:none"></label></div>`}
     ${ts&&ts.st==="done"?tsResHTML():""}
     ${tsErr?`<p class="ts-err" role="alert">${esc(tsErr)}</p>`:""}
-    ${tsLoadHTML()}
+    ${old?"":tsLoadHTML()}
     ${tsEng&&!ts?`<p class="help">اقرأ من حفظك بصوت واضح وترتيل متوسط. يُنبَّه إلى الكلمة أو الحركة المختلفة، والمتروك، والزيادة، وما قُرئ برواية حفص. ولا يُنبَّه إلى أحكام التجويد، ولا إلى إسكان الهاء في «وَهْوَ» وتسهيل الهمزة، فالمحرّك لا يميّزهما. وقد يفوته خطأ خفيف.</p>`:""}
     ${tsTextHTML()}
     ${tsEng?`<div class="tk-bar ts-bar">${run?tsRunHTML()
       :`<button class="tk-inc" id="tsGo"><span class="tk-l">🎙 ${ts?"أعد التسميع":"ابدأ التسميع"}</span></button>`}</div>`:""}`;
   const on=(i,f)=>{const b=document.getElementById(i);if(b)b.onclick=f;};
-  on("tsBack",()=>{const k=tsBackTk;tsBackTk=null;tsStop(true);ts=null;const x=k&&state.rv.find(y=>y.k==="t"&&tkKey(y)===k);if(x)tkOpen(x);else setView("mushaf");});
-  on("tsGo",()=>{tsErr="";tsStart();});
+  on("tsBack",()=>{if(old){ts=null;renderTasmi();window.scrollTo(0,0);return;}const k=tsBackTk;tsBackTk=null;tsStop(true);ts=null;const x=k&&state.rv.find(y=>y.k==="t"&&tkKey(y)===k);if(x)tkOpen(x);else setView("mushaf");});
+  on("tsGo",()=>{tsErr="";if(old){tsTab="p";tsR={...ts.r};}tsStart();});
   const hd=document.getElementById("tsHide");if(hd)hd.onchange=()=>{tsHide=hd.checked;try{localStorage.setItem("quran-tshide",tsHide?"1":"0");}catch(e){}};
   const S=document.getElementById("tsS");if(S){const A=document.getElementById("tsA"),B=document.getElementById("tsA2");
     S.onchange=()=>{const s=+S.value;tsR={s,a:1,a2:Math.min(lastAya(s),10)};ts=null;tsErr="";renderTasmi();};
