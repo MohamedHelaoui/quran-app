@@ -20,6 +20,7 @@ SV = {"َ": "a", "ُ": "u", "ِ": "i"}; LONG = {"a": "A", "u": "U", "i": "I"}
 TAN = {"ً": "a", "ٗ": "a", "ٌ": "u", "ٞ": "u", "ٍ": "i", "ٖ": "i"}
 def phon(w):
     """(joined, stopped) phonemes of one Qalun word, without assimilation to the next word"""
+    w = re.sub("ٰٔ(?![َُِ])", "أْ", w)      # يَسْتَٰٔخِرُونَ: a sakin hamza over a small alif, read as a hamza
     w = re.sub("نۢ", "م", w); w = re.sub("[ۖۚۗۘۛۜ۞۩ۣۭۢۨ]", "", w); w = re.sub("[ـياىوے]?([ًٌٍَُِْٰ۪۬]*)[ٕٔ]", lambda m: "ء" + m.group(1), w).replace("ـ", "")
     U = re.findall("([^\u064b-\u065f\u0670\u06d6-\u06ed])([\u064b-\u065f\u0670\u06d6-\u06ed]*)", w)
     o = []; tan = ""; ta = False
@@ -108,6 +109,7 @@ for s in range(1, 115):
             if pair[n][1]:
                 j, p, full = phon(qt); st["patched"] += 1
                 hf = list(dict.fromkeys([y["p"].split("|")[i], *wq, *iso])); qf = list(dict.fromkeys([j, p, full]))
+                if full[2:] == j and p[2:] not in qf: qf.append(p[2:])      # joined to the word before, then a stop
                 if full.startswith("ءaء"): qf += [x.replace("ءaء", "ءAء", 1) for x in qf]
                 hf = [x for x in hf if x not in qf]
                 if hf: riw["%d:%d:%d" % (s, qa, qw)] = [qf, hf]
