@@ -103,12 +103,16 @@ function habitsCard(){
 }
 
 // the record of a day: what was reviewed, and whether by myself or recited to the app; then the recitations of that day
-function dayBilan(d){const R=(state.rvd&&state.rvd[d])||[],T=(state.tsl||[]).filter(m=>dayStr(new Date(m.id))===d&&!m.mb).sort((a,b)=>a.id-b.id);return {R,T};}
+function dayBilan(d){const R=((state.rvd&&state.rvd[d])||[]).slice(),T=(state.tsl||[]).filter(m=>dayStr(new Date(m.id))===d&&!m.mb).sort((a,b)=>a.id-b.id);
+  // reviews of that day made before this record existed (v115): known from the portions last reviewed that day, without their grade
+  Object.values(state.items).forEach(it=>{if(it.last!==d||R.some(x=>x.s===it.s&&x.f===it.from&&x.t===it.to))return;
+    const byT=T.some(m=>m.r.s===it.s&&m.r.a<=it.from&&m.r.a2>=it.to&&m.n&&m.h>=m.n*.85);R.push({s:it.s,f:it.from,t:it.to,h:byT?"t":"s",k:"",n:0,old:1});});
+  return {R,T};}
 function bilanHTML(d,title){const {R,T}=dayBilan(d);if(!R.length&&!T.length)return "";const K={easy:"متقن",mid:"متوسط",hard:"صعب"};
   const lab=x=>"سورة "+SURAHS[x.s-1][0]+(x.f===1&&x.t===SURAHS[x.s-1][1]?"":" "+x.f+"–"+x.t);
   const nt=R.filter(x=>x.h==="t").length,ns=R.length-nt,H=R.reduce((z,x)=>z+rangeH(x.s,x.f,x.t),0);
   const tm=id=>{try{return new Date(id).toLocaleTimeString("ar-u-nu-latn",{hour:"2-digit",minute:"2-digit"});}catch(e){return "";}};
   return `<div class="card bilan">${title?`<div class="bl-h"><b>${title}</b></div>`:""}
     ${R.length?`<p class="meta bl-sum">راجعت ${segTxt(R.length)}${H>=.05?" (≈ "+fmtH(H)+" حزب)":""}: ${[nt?nt+" بالتسميع على التطبيق":"",ns?ns+" وحدك":""].filter(Boolean).join(" · ")}</p>
-    <ul class="bl-l">${R.map(x=>`<li><span class="grow">${esc(lab(x))}</span><span class="bl-how ${x.h}">${x.h==="t"?"🎙 بالتسميع":"وحدك"}</span><span class="ts-auto-k ${x.k}">${K[x.k]}${x.h==="t"&&x.n?" · "+x.n:""}</span></li>`).join("")}</ul>`:""}
-    ${T.length?`<div class="bl-t"><span class="meta">التسميعات${R.length?"":" (لم يُحسب منها مراجعة)"}:</span><ul class="bl-l">${T.map(m=>`<li><span class="grow">${esc(SURAHS[m.r.s-1][0])} ${m.r.a}–${m.r.a2}</span><span class="meta">${tm(m.id)} · سُمع ${m.n?Math.round(100*m.h/m.n):0}% · ${Math.max(0,m.c-(m.nn||0))?Math.max(0,m.c-(m.nn||0))+" ملاحظات":"دون ملاحظات"}</span></li>`).join("")}</ul></div>`:""}</div>`;}
+    <ul class="bl-l">${R.map(x=>`<li><span class="grow">${esc(lab(x))}</span><span class="bl-how ${x.h}">${x.h==="t"?"🎙 بالتسميع":"وحدك"}</span>${x.k?`<span class="ts-auto-k ${x.k}">${K[x.k]}${x.h==="t"&&x.n?" · "+x.n:""}</span>`:""}</li>`).join("")}</ul>`:""}
+    ${T.length?`<div class="bl-t"><span class="meta">التسميعات${R.some(x=>x.h==="t")?"":" (لم يُحسب منها مراجعة بعد: يُحسب المقطع المستحقّ حين تسمّع 90% منه)"}:</span><ul class="bl-l">${T.map(m=>`<li><span class="grow">${esc(SURAHS[m.r.s-1][0])} ${m.r.a}–${m.r.a2}</span><span class="meta">${tm(m.id)} · سُمع ${m.n?Math.round(100*m.h/m.n):0}% · ${Math.max(0,m.c-(m.nn||0))?Math.max(0,m.c-(m.nn||0))+" ملاحظات":"دون ملاحظات"}</span></li>`).join("")}</ul></div>`:""}</div>`;}
