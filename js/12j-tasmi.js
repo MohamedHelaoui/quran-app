@@ -68,7 +68,7 @@ function tsStart(q){   // q = a question of the test (js/12l-musabaqa.js): its o
 function tsMicErr(e){ts=null;tsWake(false);console.error("tasmi",e);tsErr=e&&e.reason==="denied"?"لم يُسمح للتطبيق بالميكروفون. اسمح به من إعدادات المتصفح ثم أعد المحاولة.":"تعذّر تشغيل الميكروفون.";renderTasmi();}
 function tsStop(quiet){const T=ts;tsWake(false);if(!T||T.st==="end"||T.st==="done")return;
   if(quiet){T.st="done";if(ts===T)ts=null;if(T.mic)T.mic.stop().then(()=>T.ses.dispose()).catch(()=>{});return;}
-  if(T.t0)T.dur=Date.now()-T.t0;T.st="end";renderTasmi();const fin=()=>{if(ts===T)tsFinal(T);if(T.ses)T.ses.dispose();if(ts===T)tlSave(T);if(ts!==T)return;T.st="done";renderTasmi();window.scrollTo(0,0);};
+  if(T.t0)T.dur=Date.now()-T.t0;T.st="end";renderTasmi();const fin=()=>{if(ts===T)tsFinal(T);if(T.ses)T.ses.dispose();if(ts===T)tlSave(T);if(ts!==T)return;T.st="done";tsAutoRev(T);renderTasmi();window.scrollTo(0,0);};
   (T.mic?T.mic.stop():Promise.resolve()).then(fin,fin);}
 function tsWake(on){try{if(on&&navigator.wakeLock)navigator.wakeLock.request("screen").then(l=>{if(ts&&ts.st==="rec")tsLock=l;else l.release();}).catch(()=>{});else if(!on&&tsLock){tsLock.release().catch(()=>{});tsLock=null;}}catch(e){}}
 function tsBadAt(){return ts?ts.bad:new Map();}
@@ -141,7 +141,7 @@ function renderTasmi(){const el=document.getElementById("v-tasmi");
   el.innerHTML=`<div class="tk-top"><button class="icon-nav" id="tsBack" aria-label="رجوع">→</button><div class="grow"><div class="tk-t">التسميع <span class="ts-beta">تجريبي</span></div><div class="meta">سورة ${esc(SURAHS[r.s-1][0])} ${r.a}–${r.a2} · قالون${old&&ts.id?" · "+esc(tlWhen(ts.id)):""}</div></div></div>
     ${run||old?"":tsTabsHTML()+`<div class="card ts-set"><div class="tk-row"><select id="tsS" aria-label="السورة">${surOpts(r.s)}</select></div><div class="tk-row"><label class="meta">من آية <input type="number" id="tsA" min="1" max="${L}" value="${r.a}"></label><label class="meta">إلى آية <input type="number" id="tsA2" min="1" max="${L}" value="${r.a2}"></label></div>
       <label class="setting" style="cursor:pointer;margin-top:8px"><span class="meta" style="color:var(--ink)">أخفِ الآيات، وتظهر الكلمات حين أقرؤها</span><input type="checkbox" id="tsHide" ${tsHide?"checked":""} style="width:22px;height:22px;flex:none"></label></div>`}
-    ${ts&&ts.st==="done"?tsResHTML():""}
+    ${ts&&ts.st==="done"?tsAutoHTML(ts)+tsResHTML():""}
     ${tsErr?`<p class="ts-err" role="alert">${esc(tsErr)}</p>`:""}
     ${old?"":tsLoadHTML()}
     ${tsEng&&!ts?`<p class="help">اقرأ من حفظك بصوت واضح وترتيل متوسط. يُنبَّه إلى الكلمة أو الحركة المختلفة، والمتروك، والزيادة، وما قُرئ برواية حفص. ولا يُنبَّه إلى أحكام التجويد، ولا إلى إسكان الهاء في «وَهْوَ» وتسهيل الهمزة، فالمحرّك لا يميّزهما. وقد يفوته خطأ خفيف.</p>`:""}
@@ -155,5 +155,24 @@ function renderTasmi(){const el=document.getElementById("v-tasmi");
   const S=document.getElementById("tsS");if(S){const A=document.getElementById("tsA"),B=document.getElementById("tsA2");
     S.onchange=()=>{const s=+S.value;tsR={s,a:1,a2:Math.min(lastAya(s),10)};ts=null;tsErr="";renderTasmi();};
     const up=f=>{const c=v=>Math.min(L,Math.max(1,Math.round(Number(v))||1));let a=c(A.value),b=c(B.value);if(b<a){if(f)b=a;else a=b;}tsR={s:r.s,a,a2:b};ts=null;tsErr="";renderTasmi();};A.onchange=()=>up(true);B.onchange=()=>up(false);}
+  on("tsAutoUndo",tsAutoUndo);
   tsBind(el);}
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&ts&&ts.st==="rec")tsStop();});
+
+// حفظ + مراجعة: a recitation that covers a portion due for review today counts as its review.
+// The grade comes from the recitation: nothing noted → "متقن", 1–2 notes → "متوسط", more → "صعب".
+let tsRevUndo=null;
+function tsAutoRev(T){T.auto=null;if(HUF()||T.mb||!T.r)return;const t=today(),seen=k=>T.seen.has(k)||T.bad.has(k)||(T.pk&&T.pk.has(k));
+  const N=tsNotes(T),done=[];const before={items:JSON.parse(JSON.stringify(state.items)),log:state.log[t],rH:state.rH[t]};
+  Object.entries(state.items).forEach(([id,it])=>{if(it.s!==T.r.s||it.from<T.r.a||it.to>T.r.a2||!it.due||it.due>t||it.last===t)return;
+    const ks=T.seq.filter(k=>{const a=+k.split(":")[0];return a>=it.from&&a<=it.to;});if(!ks.length||ks.filter(seen).length<ks.length*.95)return;
+    const n=N.filter(m=>m.t!=="p"&&m.ks.some(k=>{const a=+k.split(":")[0];return a>=it.from&&a<=it.to;})).length;
+    const kind=n===0?"easy":n<=2?"mid":"hard";
+    if(kind==="hard"){it.level=0;it.due=addDays(t,1);}else if(kind==="mid"){it.level=Math.max(0,Math.min(it.level,INTERVALS.length-1));it.due=addDays(t,Math.max(1,Math.round(INTERVALS[it.level]/2)));}
+    else{it.level=Math.min(it.level+1,INTERVALS.length-1);it.due=addDays(t,INTERVALS[it.level]);}
+    it.last=t;it.reviews=(it.reviews||0)+1;state.log[t]=(state.log[t]||0)+1;state.rH[t]=(state.rH[t]||0)+itemH(it);
+    done.push({id,kind,n,lab:labelOf(it),next:diffDays(it.due,t)});});
+  if(!done.length)return;pruneLog();save();tsRevUndo=before;T.auto=done;}
+function tsAutoHTML(T){if(!T||!T.auto||!T.auto.length)return "";const K={easy:"متقن",mid:"متوسط",hard:"صعب"};
+  return `<div class="card ts-auto" role="status"><b>حُسبت مراجعة اليوم</b><ul>${T.auto.map(x=>`<li><span>${esc(x.lab)}</span><span class="ts-auto-k ${x.kind}">${K[x.kind]}${x.n?` · ${x.n} ${x.n===1?"ملاحظة":"ملاحظات"}`:""}</span><span class="meta">القادمة بعد ${daysTxt(x.next)}</span></li>`).join("")}</ul><button class="linkbtn sm" id="tsAutoUndo">تراجع: لا تحسبها</button></div>`;}
+function tsAutoUndo(){if(!tsRevUndo)return;const t=today(),b=tsRevUndo;state.items=b.items;if(b.log)state.log[t]=b.log;else delete state.log[t];if(b.rH)state.rH[t]=b.rH;else delete state.rH[t];tsRevUndo=null;if(ts)ts.auto=null;save();renderTasmi();toast("لم تُحسب مراجعة");}
