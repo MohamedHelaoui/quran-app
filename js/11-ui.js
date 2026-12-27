@@ -60,11 +60,11 @@ function renderToday(){
     else if(done&&!showExtra) hifdhHTML=`<div class="card hifdh"><div class="lbl">حفظ اليوم</div><div class="big" style="font-size:30px">أتممت ✓</div><div class="meta">حفظت اليوم ${ayatTxt(done)}.${hRepDoneTxt()} الجديد ${(()=>{const nd=nextHifdhDay(today());return nd===addDays(today(),1)?"غدًا":"يوم "+WDN[wdOf(nd)];})()}: سورة ${SURAHS[por[0].s-1][0]} من الآية ${por[0].from}.</div><div class="row-btns" style="justify-content:flex-start"><button class="btn ghost" id="hExtra">أريد أن أحفظ المزيد اليوم</button></div></div>`;
     else { const last=por[por.length-1];
       hifdhHTML=`<div class="card hifdh"><div class="lbl">حفظ اليوم${done?" (إضافي)":""} · ${amountTxt(state.plan)}</div>
-        ${por.map((p,i)=>`<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:4px"><div class="name" style="font-size:24px">سورة ${SURAHS[p.s-1][0]}</div><div class="meta">${i===por.length-1?`الآيات ${p.from}–<span id="hToTxt">${p.to}</span>`:(p.from===1&&p.to===SURAHS[p.s-1][1]?"كاملة":"الآيات "+p.from+"–"+p.to)} <button class="linkbtn" data-hopen="${i}">📖</button></div></div>`).join("")}
+        ${por.map((p,i)=>`<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:4px"><div class="name" style="font-size:24px">سورة ${SURAHS[p.s-1][0]}</div><div class="meta">${i===por.length-1?`الآيات ${p.from}–<span id="hToTxt">${p.to}</span>`:(p.from===1&&p.to===SURAHS[p.s-1][1]?"كاملة":"الآيات "+p.from+"–"+p.to)} <button class="linkbtn" data-hopen="${i}" aria-label="افتح سورة ${SURAHS[p.s-1][0]} في المصحف">📖</button></div></div>`).join("")}
         <div class="meta" id="hSize" style="margin-top:4px">${sizeTxt(por)}</div>
         <div class="seg-form" style="margin-top:8px"><label class="meta">${por.length>1?"آخر سورة: ":""}إلى الآية <input type="number" id="hTo" min="${last.from}" max="${SURAHS[last.s-1][1]}" value="${last.to}"></label></div>
         ${hRepHTML(por)}
-        <div class="row-btns" style="justify-content:flex-start"><button class="btn" id="hDone">حفظتها ✓</button></div>
+        <div class="row-btns" style="justify-content:flex-start"><button class="btn" id="hDone">حفظتها ✓</button><button class="btn ghost" data-hopen="0">📖 افتح في المصحف</button></div>
         <p class="help">احفظ المقطع، ثم اختبر نفسك في المصحف بوضع «أول كلمة» أو «إخفاء». عند الضغط على «حفظتها» يُضاف إلى محفوظك وتراجعه غدًا.</p></div>`; }
   } else hifdhHTML=`<p class="meta" style="margin:0 0 10px">تريد أن يقترح عليك التطبيق حفظًا جديدًا كل يوم؟ <button class="linkbtn" data-go="settings">فعّل خطة الحفظ</button></p>`;
   const rec=recentIds(); const recLeft=rec.filter(id=>state.items[id].last!==today());
