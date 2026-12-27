@@ -167,12 +167,24 @@ function tsAutoRev(T){T.auto=null;if(HUF()||T.mb||!T.r)return;const t=today(),se
   Object.entries(state.items).forEach(([id,it])=>{if(it.s!==T.r.s||it.from<T.r.a||it.to>T.r.a2||!it.due||it.due>t||it.last===t)return;
     const ks=T.seq.filter(k=>{const a=+k.split(":")[0];return a>=it.from&&a<=it.to;});if(!ks.length||ks.filter(seen).length<ks.length*.95)return;
     const n=N.filter(m=>m.t!=="p"&&m.ks.some(k=>{const a=+k.split(":")[0];return a>=it.from&&a<=it.to;})).length;
-    const kind=n===0?"easy":n<=2?"mid":"hard";
-    if(kind==="hard"){it.level=0;it.due=addDays(t,1);}else if(kind==="mid"){it.level=Math.max(0,Math.min(it.level,INTERVALS.length-1));it.due=addDays(t,Math.max(1,Math.round(INTERVALS[it.level]/2)));}
-    else{it.level=Math.min(it.level+1,INTERVALS.length-1);it.due=addDays(t,INTERVALS[it.level]);}
-    it.last=t;it.reviews=(it.reviews||0)+1;state.log[t]=(state.log[t]||0)+1;state.rH[t]=(state.rH[t]||0)+itemH(it);
-    done.push({id,kind,n,lab:labelOf(it),next:diffDays(it.due,t)});});
+    done.push(tsRevItem(id,it,n));});
   if(!done.length)return;pruneLog();save();tsRevUndo=before;T.auto=done;}
 function tsAutoHTML(T){if(!T||!T.auto||!T.auto.length)return "";const K={easy:"متقن",mid:"متوسط",hard:"صعب"};
   return `<div class="card ts-auto" role="status"><b>حُسبت مراجعة اليوم</b><ul>${T.auto.map(x=>`<li><span>${esc(x.lab)}</span><span class="ts-auto-k ${x.kind}">${K[x.kind]}${x.n?` · ${x.n} ${x.n===1?"ملاحظة":"ملاحظات"}`:""}</span><span class="meta">القادمة بعد ${daysTxt(x.next)}</span></li>`).join("")}</ul><button class="linkbtn sm" id="tsAutoUndo">تراجع: لا تحسبها</button></div>`;}
-function tsAutoUndo(){if(!tsRevUndo)return;const t=today(),b=tsRevUndo;state.items=b.items;if(b.log)state.log[t]=b.log;else delete state.log[t];if(b.rH)state.rH[t]=b.rH;else delete state.rH[t];tsRevUndo=null;if(ts)ts.auto=null;save();renderTasmi();toast("لم تُحسب مراجعة");}
+function tsAutoUndo(){if(!tsRevUndo)return;const t=today(),b=tsRevUndo;state.items=b.items;if(b.log)state.log[t]=b.log;else delete state.log[t];if(b.rH)state.rH[t]=b.rH;else delete state.rH[t];tsRevUndo=null;if(ts)ts.auto=null;save();if(view==="tasmi")renderTasmi();toast("لم تُحسب مراجعة");}
+function tsRevItem(id,it,n){const t=today(),kind=n===0?"easy":n<=2?"mid":"hard";
+  if(kind==="hard"){it.level=0;it.due=addDays(t,1);}else if(kind==="mid"){it.level=Math.max(0,Math.min(it.level,INTERVALS.length-1));it.due=addDays(t,Math.max(1,Math.round(INTERVALS[it.level]/2)));}
+  else{it.level=Math.min(it.level+1,INTERVALS.length-1);it.due=addDays(t,INTERVALS[it.level]);}
+  it.last=t;it.reviews=(it.reviews||0)+1;state.log[t]=(state.log[t]||0)+1;state.rH[t]=(state.rH[t]||0)+itemH(it);
+  return {id,kind,n,lab:labelOf(it),next:diffDays(it.due,t)};}
+// recitations of today kept in «السابقة» that were not counted (made before this, or on a reload): counted when the app opens.
+// From the kept line only: heard almost all of the passage, its notes count for each portion in it.
+let tsCaught=false;
+function tsCatchUp(){if(tsCaught||HUF()||typeof tlTx!=="function"||typeof indexedDB==="undefined")return;tsCaught=true;const t=today();
+  tlTx("readonly",M=>M.getAll()).then(L=>{if(HUF())return;const before={items:JSON.parse(JSON.stringify(state.items)),log:state.log[t],rH:state.rH[t]},done=[];
+    const skip=tsSkip(),used=[];(L||[]).filter(m=>!m.mb&&!skip.includes(m.id)&&(m.u||"")===tlWho()&&m.r&&dayStr(new Date(m.id))===t&&m.n&&m.h>=m.n*.95).forEach(m=>{
+      Object.entries(state.items).forEach(([id,it])=>{if(it.s!==m.r.s||it.from<m.r.a||it.to>m.r.a2||!it.due||it.due>t||it.last===t)return;done.push(tsRevItem(id,it,Math.max(0,(m.c||0)-(m.no||[]).length)));if(!used.includes(m.id))used.push(m.id);});});
+    if(!done.length)return;pruneLog();save();tsRevUndo=before;render();
+    toast(done.length===1?"حُسب تسميعك اليوم مراجعةً: "+done[0].lab:"حُسب تسميعك اليوم مراجعةً لـ "+done.length+" مقاطع",true);
+    const u=document.getElementById("undoBtn");if(u)u.onclick=()=>{tsAutoUndo();try{localStorage.setItem("quran-tsskip",JSON.stringify(skip.concat(used).slice(-60)));}catch(e){}hideToast();render();};}).catch(e=>console.error("tasmi",e));}
+function tsSkip(){try{return JSON.parse(localStorage.getItem("quran-tsskip")||"[]");}catch(e){return [];}}

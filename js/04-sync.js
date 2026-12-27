@@ -13,7 +13,7 @@ async function pullRemote(){
 }
 function startLocal(){
   sbUser=null; dbRef=null; LS_KEY="quran-review-v1";
-  const l=lsLoad(); state=l?normalize(l):freshState(); hideAuth(); modeReady=true; render(); setSync("local");
+  const l=lsLoad(); state=l?normalize(l):freshState(); hideAuth(); modeReady=true; render(); setSync("local"); setTimeout(()=>typeof tsCatchUp==="function"&&tsCatchUp(),600);
 }
 async function startUser(u){
   sbUser=u; LS_KEY="quran-review-v1:"+u.id; hideAuth();
@@ -28,7 +28,7 @@ async function startUser(u){
     if(hasContent(state)) save();
   }
   if(!saveTimer&&!saving) setSync("ok");
-  modeReady=true; render();
+  modeReady=true; render(); setTimeout(()=>typeof tsCatchUp==="function"&&tsCatchUp(),600);
   try{ if(rtChan) sb.removeChannel(rtChan);
     rtChan=sb.channel("state-"+u.id).on("postgres_changes",{event:"*",schema:"public",table:"user_state",filter:"user_id=eq."+u.id},p=>{
       const d=p.new&&p.new.data; if(!d) return; const r=normalize(d); if(r.updatedAt>state.updatedAt&&!saveTimer&&!saving) adoptRemote(r); }).subscribe();
