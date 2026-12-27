@@ -43,6 +43,7 @@ document.addEventListener("click",e=>{
   if(d.splith){splitBySize(d.splith,document.getElementById("splitH").value);return;}
   if(d.merge){mergeSurah(Number(d.merge));return;}
   if(d.aya){ const [sn,a]=d.aya.split(":").map(Number);
+    if(!linkFrom&&dblMist(e,sn,a)) return;
     if(segMode()&&!linkFrom){ if(suppressClick){suppressClick=false;return;} const w0=e.target.closest("[data-w]"); if(!e.target.closest("[data-anum]")||t.classList.contains("hiding")){ segTap(sn,a,w0?Number(w0.dataset.w):null); return; } }
     if(t.classList.contains("hiding")){ const len=ayaParts(MD().t[sn-1][a-1]).words.length; const cur=shownWords(sn,a,len); revealed.set(d.aya,mUnit==="aya"?len:cur+1); renderMushaf(); return; }
     const wEl=e.target.closest("[data-w]"); const w=wEl?Number(wEl.dataset.w):null;
@@ -110,3 +111,17 @@ if(darkMQ){const f=()=>{if(themePref()==="auto")applyTheme();};darkMQ.addEventLi
 applyTheme();
 initDb();
 if("serviceWorker" in navigator&&location.protocol!=="file:"){window.addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").then(()=>navigator.serviceWorker.ready).then(()=>{ /* pass the fonts stylesheet through the worker once so it is kept for offline use */ document.querySelectorAll('link[rel=stylesheet][href*="fonts.googleapis"]').forEach(l=>fetch(l.href,{mode:"no-cors"}).catch(()=>{})); }).catch(()=>{});});}
+
+// two quick taps on a word while reading = a mistake on that word (as "سجّل خطأ", without opening the bar)
+let dtLast=null;
+function dblMist(e,sn,a){const w0=e.target.closest&&e.target.closest("[data-w]");if(!w0||isH()||suppressClick){dtLast=null;return false;}
+  const w=Number(w0.dataset.w),k=sn+":"+a+":"+w,now=Date.now();
+  if(dtLast&&dtLast.k===k&&now-dtLast.t<380&&Math.hypot(e.clientX-dtLast.x,e.clientY-dtLast.y)<24){
+    dtLast=null;addMistake(sn,a,w);
+    if(mSel&&mSel.s===sn&&mSel.a===a&&mSel.w===w&&(mSel.we??w)===w){mSel=null;selAnchor=null;}
+    try{navigator.vibrate&&navigator.vibrate([12,40,12]);}catch(_){}
+    const word=(ayaParts(Q.t[sn-1][a-1]).words[w]||"");renderMushaf();
+    toast("سُجّل خطأ: «"+word+"» · "+SURAHS[sn-1][0]+" "+a,true);
+    const u=document.getElementById("undoBtn");if(u)u.onclick=()=>{decMistake(sn,a,w);hideToast();renderMushaf();};
+    return true;}
+  dtLast={k,t:now,x:e.clientX,y:e.clientY};return false;}
