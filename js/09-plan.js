@@ -86,7 +86,8 @@ function rate(id,kind){
   state.log[t]=logBefore+1;
   const rHBefore=state.rH[t]||0; state.rH[t]=rHBefore+itemH(s);
   pruneLog();
-  lastUndo={id,before,t,logBefore,rHBefore};
+  const rvdBefore=JSON.stringify((state.rvd||{})[t]||null);rvdAdd(s,"s",kind,0);
+  lastUndo={id,before,t,logBefore,rHBefore,rvdBefore};
   save(); render();
   const msg={hard:"حسنًا، ستراجعها غدًا",mid:"المراجعة القادمة بعد "+daysTxt(diffDays(s.due,t)),easy:"بارك الله فيك! المراجعة القادمة بعد "+daysTxt(diffDays(s.due,t))}[kind];
   toast(labelOf(s)+" — "+msg,true);
@@ -94,6 +95,7 @@ function rate(id,kind){
 function undo(){
   if(!lastUndo) return;
   const {id,before,t,logBefore,rHBefore}=lastUndo;
+  if(lastUndo.rvdBefore!==undefined){const v=JSON.parse(lastUndo.rvdBefore);state.rvd=state.rvd||{};if(v)state.rvd[t]=v;else delete state.rvd[t];}
   if(rHBefore) state.rH[t]=rHBefore; else delete state.rH[t];
   state.items[id]=before; if(logBefore) state.log[t]=logBefore; else delete state.log[t];
   lastUndo=null; save(); render(); hideToast();

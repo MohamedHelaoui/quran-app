@@ -47,7 +47,7 @@ function calendarCard(){
       if(!rows.length) rows.push("لم يُسجَّل شيء في هذا اليوم.");
     }
     const pp=prayersOn(calSel);
-    detail=`<div class="cal-detail"><div style="font-weight:600">${title}</div><ul>${rows.map(r=>`<li>${r}</li>`).join("")}</ul>${pp?`<div class="pray-row" style="margin-top:8px">${pp.map(p=>`<div class="pc"><span class="pn">${p.n}</span><span class="pt">${prTime(p.s)}</span></div>`).join("")}</div>`:""}</div>`;
+    detail=`<div class="cal-detail"><div style="font-weight:600">${title}</div><ul>${rows.map(r=>`<li>${r}</li>`).join("")}</ul>${calSel<=t?bilanHTML(calSel,""):""}${pp?`<div class="pray-row" style="margin-top:8px">${pp.map(p=>`<div class="pc"><span class="pn">${p.n}</span><span class="pt">${prTime(p.s)}</span></div>`).join("")}</div>`:""}</div>`;
   }
   return `<div class="card" style="margin-bottom:10px">
     <div class="cal-head"><button class="icon-nav" data-calnav="-1" aria-label="الشهر السابق">›</button>
@@ -102,3 +102,13 @@ function habitsCard(){
   </div>`;
 }
 
+// the record of a day: what was reviewed, and whether by myself or recited to the app; then the recitations of that day
+function dayBilan(d){const R=(state.rvd&&state.rvd[d])||[],T=(state.tsl||[]).filter(m=>dayStr(new Date(m.id))===d&&!m.mb).sort((a,b)=>a.id-b.id);return {R,T};}
+function bilanHTML(d,title){const {R,T}=dayBilan(d);if(!R.length&&!T.length)return "";const K={easy:"متقن",mid:"متوسط",hard:"صعب"};
+  const lab=x=>"سورة "+SURAHS[x.s-1][0]+(x.f===1&&x.t===SURAHS[x.s-1][1]?"":" "+x.f+"–"+x.t);
+  const nt=R.filter(x=>x.h==="t").length,ns=R.length-nt,H=R.reduce((z,x)=>z+rangeH(x.s,x.f,x.t),0);
+  const tm=id=>{try{return new Date(id).toLocaleTimeString("ar-u-nu-latn",{hour:"2-digit",minute:"2-digit"});}catch(e){return "";}};
+  return `<div class="card bilan">${title?`<div class="bl-h"><b>${title}</b></div>`:""}
+    ${R.length?`<p class="meta bl-sum">راجعت ${segTxt(R.length)}${H>=.05?" (≈ "+fmtH(H)+" حزب)":""}: ${[nt?nt+" بالتسميع على التطبيق":"",ns?ns+" وحدك":""].filter(Boolean).join(" · ")}</p>
+    <ul class="bl-l">${R.map(x=>`<li><span class="grow">${esc(lab(x))}</span><span class="bl-how ${x.h}">${x.h==="t"?"🎙 بالتسميع":"وحدك"}</span><span class="ts-auto-k ${x.k}">${K[x.k]}${x.h==="t"&&x.n?" · "+x.n:""}</span></li>`).join("")}</ul>`:""}
+    ${T.length?`<div class="bl-t"><span class="meta">التسميعات${R.length?"":" (لم يُحسب منها مراجعة)"}:</span><ul class="bl-l">${T.map(m=>`<li><span class="grow">${esc(SURAHS[m.r.s-1][0])} ${m.r.a}–${m.r.a2}</span><span class="meta">${tm(m.id)} · سُمع ${m.n?Math.round(100*m.h/m.n):0}% · ${Math.max(0,m.c-(m.nn||0))?Math.max(0,m.c-(m.nn||0))+" ملاحظات":"دون ملاحظات"}</span></li>`).join("")}</ul></div>`:""}</div>`;}

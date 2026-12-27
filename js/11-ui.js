@@ -112,6 +112,7 @@ function renderToday(){
     html+=`<div class="section-t">القادمة <span>المراجعات القريبة</span></div><div class="card list">`+next.map(id=>{const it=state.items[id];const d=diffDays(it.due,today());return `<div class="s" style="cursor:default"><div class="num">${it.s}</div><div class="grow"><div class="name">${SURAHS[it.s-1][0]}</div>${isFull(it)?"":`<div class="meta">${rangeTxt(it)}</div>`}</div><span class="meta">${d===1?"غدًا":"بعد "+daysTxt(d)}</span></div>`;}).join("")+`</div>`;
   }
   if(!count) html=hifdhHTML+`<p class="meta" style="text-align:center">ما تحفظه يُضاف إلى المراجعة ويظهر هنا ابتداءً من الغد.</p>`;
+  html+=bilanHTML(today(),"بيلان اليوم");
   el.innerHTML=html;
   const lb=document.getElementById("laterBox"); if(lb) lb.ontoggle=()=>{laterOpen=lb.open;};
   const hTo=document.getElementById("hTo");

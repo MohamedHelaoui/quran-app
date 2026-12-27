@@ -182,19 +182,20 @@ function tsApply(lines,T){const t=today(),done=[],part=[];
   return {done,part,used:[...new Set(lines.map(m=>m.id))]};}
 function tsAutoRev(T){T.auto=null;if(HUF()||T.mb||!T.r)return;const t=today();
   if(!T.id)T.id=Date.now();const me={id:T.id,r:{...T.r},n:T.seq.length,h:T.seen.size,c:tsNotes(T).length,nn:(T.no||[]).length,mb:false};
-  const before={items:JSON.parse(JSON.stringify(state.items)),log:state.log[t],rH:state.rH[t]};
+  const before={items:JSON.parse(JSON.stringify(state.items)),log:state.log[t],rH:state.rH[t],rvd:JSON.stringify((state.rvd||{})[t]||null)};
   if(me.h&&!(state.tsl||[]).some(x=>x.id===me.id)){state.tsl=normTsl((state.tsl||[]).concat([me]));save();}
   const lines=tsDayLines([me]);const R=tsApply(lines,T);T.auto=R;
   if(R.done.length){pruneLog();save();tsRevUndo=before;}}
 function tsAutoHTML(T){const R=T&&T.auto;if(!R||(!R.done.length&&!R.part.length))return "";const K={easy:"متقن",mid:"متوسط",hard:"صعب"};
   return `<div class="card ts-auto" role="status">${R.done.length?`<b>حُسبت مراجعة اليوم</b><ul>${R.done.map(x=>`<li><span>${esc(x.lab)}</span><span class="ts-auto-k ${x.kind}">${K[x.kind]}${x.n?` · ${x.n} ${x.n===1?"ملاحظة":"ملاحظات"}`:""}</span><span class="meta">القادمة بعد ${daysTxt(x.next)}</span></li>`).join("")}</ul><button class="linkbtn sm" id="tsAutoUndo">تراجع: لا تحسبها</button>`:""}
     ${R.part.length?`<p class="help" style="margin:${R.done.length?"8px":"0"} 0 0"><b>من مراجعة اليوم:</b> ${R.part.map(x=>`سمّعت اليوم ${x.pct}% من ${esc(x.lab)}`).join("، ")}. يُحسب المقطع مراجعةً حين تسمّع 90% منه اليوم، في تسميع واحد أو أكثر.</p>`:""}</div>`;}
-function tsAutoUndo(){if(!tsRevUndo)return;const t=today(),b=tsRevUndo;state.items=b.items;if(b.log)state.log[t]=b.log;else delete state.log[t];if(b.rH)state.rH[t]=b.rH;else delete state.rH[t];tsRevUndo=null;if(ts)ts.auto=null;save();if(view==="tasmi")renderTasmi();toast("لم تُحسب مراجعة");}
+function tsAutoUndo(){if(!tsRevUndo)return;const t=today(),b=tsRevUndo;state.items=b.items;if(b.log)state.log[t]=b.log;else delete state.log[t];if(b.rH)state.rH[t]=b.rH;else delete state.rH[t];if(b.rvd!==undefined){const v=JSON.parse(b.rvd);state.rvd=state.rvd||{};if(v)state.rvd[t]=v;else delete state.rvd[t];}tsRevUndo=null;if(ts)ts.auto=null;save();if(view==="tasmi")renderTasmi();toast("لم تُحسب مراجعة");}
 // the grade follows the length: in about one page 0 notes = متقن, 1–2 = متوسط; in ten pages up to 3 = متقن, up to 10 = متوسط
 function tsRevItem(id,it,n){const t=today(),pg=Math.max(1,itemH(it)*604/60),kind=n<=Math.floor(pg*.3)?"easy":n<=Math.max(2,Math.round(pg))?"mid":"hard";
   if(kind==="hard"){it.level=0;it.due=addDays(t,1);}else if(kind==="mid"){it.level=Math.max(0,Math.min(it.level,INTERVALS.length-1));it.due=addDays(t,Math.max(1,Math.round(INTERVALS[it.level]/2)));}
   else{it.level=Math.min(it.level+1,INTERVALS.length-1);it.due=addDays(t,INTERVALS[it.level]);}
   it.last=t;it.reviews=(it.reviews||0)+1;state.log[t]=(state.log[t]||0)+1;state.rH[t]=(state.rH[t]||0)+itemH(it);
+  rvdAdd(it,"t",kind,n);
   return {id,kind,n,lab:labelOf(it),next:diffDays(it.due,t)};}
 // when the app opens: today's recitations (kept on this device, or the lines of the account) that were not counted yet.
 // The lines of this device go up with the account first (only the short line: no sounds, no voice).
@@ -203,7 +204,7 @@ function tsCatchUp(){if(tsCaught||typeof tlTx!=="function"||typeof indexedDB==="
   tlTx("readonly",M=>M.getAll()).catch(()=>[]).then(L0=>{L0=(L0||[]).filter(m=>m&&m.r&&(!m.u||m.u===tlWho()));
     const have=new Set((state.tsl||[]).map(m=>m.id)),add=L0.filter(m=>!have.has(m.id));
     if(add.length){state.tsl=normTsl((state.tsl||[]).concat(add.map(m=>({id:m.id,r:m.r,n:m.n,h:m.h,t:m.t,c:m.c,nn:(m.no||[]).length,mb:m.mb}))));save();}
-    if(HUF())return;const before={items:JSON.parse(JSON.stringify(state.items)),log:state.log[t],rH:state.rH[t]};
+    if(HUF())return;const before={items:JSON.parse(JSON.stringify(state.items)),log:state.log[t],rH:state.rH[t],rvd:JSON.stringify((state.rvd||{})[t]||null)};
     const R=tsApply(tsDayLines(L0),null);if(!R.done.length)return;pruneLog();save();tsRevUndo=before;render();
     toast(R.done.length===1?"حُسب تسميعك اليوم مراجعةً: "+R.done[0].lab:"حُسب تسميعك اليوم مراجعةً لـ "+R.done.length+" مقاطع",true);
     const u=document.getElementById("undoBtn");if(u)u.onclick=()=>{tsAutoUndo();try{localStorage.setItem("quran-tsskip",JSON.stringify(tsSkip().concat(R.used).slice(-60)));}catch(e){}hideToast();render();};}).catch(e=>console.error("tasmi",e));}

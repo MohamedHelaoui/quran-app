@@ -38,6 +38,7 @@ function normalize(src){
     }
   }
   out.tsl=normTsl(src.tsl);
+  out.rvd=normRvd(src.rvd);
   if(out.mode==="huffaz") out.items={}; // review-only mode: no automatic schedule, the person builds «مراجعتي»
   return out;
 }
@@ -149,3 +150,6 @@ function hasContent(st){return Object.keys(st.items).length||Object.keys(st.log)
 function normTsl(L){if(!Array.isArray(L))return [];const n=x=>Math.max(0,Math.round(Number(x))||0);
   return L.filter(m=>m&&m.r&&+m.id>0&&+m.r.s>=1&&+m.r.s<=114&&+m.r.a>=1&&+m.r.a2>=+m.r.a).map(m=>({id:n(m.id),r:{s:n(m.r.s),a:n(m.r.a),a2:n(m.r.a2)},n:n(m.n),h:n(m.h),t:n(m.t),c:n(m.c),nn:n(m.nn),mb:!!m.mb}))
     .sort((a,b)=>a.id-b.id).filter((m,i,A)=>!i||A[i-1].id!==m.id).slice(-60);}
+// what was reviewed each day and how: h "s" = by myself (the grade buttons), "t" = recited to the app (tasmi)
+function normRvd(o){const out={};if(o&&typeof o==="object")Object.keys(o).filter(d=>/^\d{4}-\d\d-\d\d$/.test(d)).sort().slice(-120).forEach(d=>{const L=(Array.isArray(o[d])?o[d]:[]).filter(x=>x&&+x.s>=1&&+x.s<=114).map(x=>({s:+x.s,f:+x.f||1,t:+x.t||+x.f||1,h:x.h==="t"?"t":"s",k:["easy","mid","hard"].includes(x.k)?x.k:"mid",n:Math.max(0,+x.n||0)}));if(L.length)out[d]=L.slice(-80);});return out;}
+function rvdAdd(it,h,k,n){const t=today();state.rvd=state.rvd||{};(state.rvd[t]=state.rvd[t]||[]).push({s:it.s,f:it.from,t:it.to,h,k,n:n||0});}
