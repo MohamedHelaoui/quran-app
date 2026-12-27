@@ -180,9 +180,9 @@ function tsRevItem(id,it,n){const t=today(),kind=n===0?"easy":n<=2?"mid":"hard";
 // recitations of today kept in «السابقة» that were not counted (made before this, or on a reload): counted when the app opens.
 // From the kept line only: heard almost all of the passage, its notes count for each portion in it.
 let tsCaught=false;
-function tsCatchUp(){if(tsCaught||HUF()||typeof tlTx!=="function"||typeof indexedDB==="undefined")return;tsCaught=true;const t=today();
-  tlTx("readonly",M=>M.getAll()).then(L=>{if(HUF())return;const before={items:JSON.parse(JSON.stringify(state.items)),log:state.log[t],rH:state.rH[t]},done=[];
-    const skip=tsSkip(),used=[];(L||[]).filter(m=>!m.mb&&!skip.includes(m.id)&&(m.u||"")===tlWho()&&m.r&&dayStr(new Date(m.id))===t&&m.n&&m.h>=m.n*.95).forEach(m=>{
+function tsCatchUp(){if(tsCaught||typeof tlTx!=="function"||typeof indexedDB==="undefined")return;tsCaught=true;const t=today();
+  tlTx("readonly",M=>M.getAll()).catch(()=>[]).then(L0=>{const L=tlAll((L0||[]).filter(x=>(x.u||"")===tlWho()));const have=new Set((state.tsl||[]).map(m=>m.id)),add=(L0||[]).filter(m=>(m.u||"")===tlWho()&&!have.has(m.id));if(add.length){state.tsl=normTsl((state.tsl||[]).concat(add.map(m=>({id:m.id,r:m.r,n:m.n,h:m.h,t:m.t,c:m.c,nn:(m.no||[]).length,mb:m.mb}))));save();}if(HUF())return;const before={items:JSON.parse(JSON.stringify(state.items)),log:state.log[t],rH:state.rH[t]},done=[];
+    const skip=tsSkip(),used=[];(L||[]).filter(m=>!m.mb&&!skip.includes(m.id)&&m.r&&dayStr(new Date(m.id))===t&&m.n&&m.h>=m.n*.95).forEach(m=>{
       Object.entries(state.items).forEach(([id,it])=>{if(it.s!==m.r.s||it.from<m.r.a||it.to>m.r.a2||!it.due||it.due>t||it.last===t)return;done.push(tsRevItem(id,it,Math.max(0,(m.c||0)-(m.no||[]).length)));if(!used.includes(m.id))used.push(m.id);});});
     if(!done.length)return;pruneLog();save();tsRevUndo=before;render();
     toast(done.length===1?"حُسب تسميعك اليوم مراجعةً: "+done[0].lab:"حُسب تسميعك اليوم مراجعةً لـ "+done.length+" مقاطع",true);

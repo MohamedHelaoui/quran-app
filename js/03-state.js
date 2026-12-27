@@ -37,6 +37,7 @@ function normalize(src){
       Object.assign(out.items[id],{s,from:1,to});
     }
   }
+  out.tsl=normTsl(src.tsl);
   if(out.mode==="huffaz") out.items={}; // review-only mode: no automatic schedule, the person builds «مراجعتي»
   return out;
 }
@@ -144,3 +145,7 @@ function adoptRemote(r){
 document.addEventListener("focusout",()=>{setTimeout(()=>{if(queuedRemote&&!document.activeElement.matches("input,textarea"))adoptRemote(queuedRemote);},50);});
 function hasContent(st){return Object.keys(st.items).length||Object.keys(st.log).length||st.kh||Object.keys(st.adhLog).length||st.habits.length;}
 
+// «السابقة» on every device: only a short line for each recitation (passage, when, words heard, notes), never its sounds or the voice
+function normTsl(L){if(!Array.isArray(L))return [];const n=x=>Math.max(0,Math.round(Number(x))||0);
+  return L.filter(m=>m&&m.r&&+m.id>0&&+m.r.s>=1&&+m.r.s<=114&&+m.r.a>=1&&+m.r.a2>=+m.r.a).map(m=>({id:n(m.id),r:{s:n(m.r.s),a:n(m.r.a),a2:n(m.r.a2)},n:n(m.n),h:n(m.h),t:n(m.t),c:n(m.c),nn:n(m.nn),mb:!!m.mb}))
+    .sort((a,b)=>a.id-b.id).filter((m,i,A)=>!i||A[i-1].id!==m.id).slice(-60);}
