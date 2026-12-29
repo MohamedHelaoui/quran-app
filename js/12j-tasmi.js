@@ -137,7 +137,7 @@ function tsActBind(el){const again=b=>{const w=b.closest(".ts-pop")&&document.qu
   el.querySelectorAll("[data-tslog]").forEach(b=>b.onclick=()=>{const id=b.dataset.tslog,m=tsNotes().find(x=>x.id===id);if(!m)return;
     if(m.ks.length>5)[...new Set(m.ks.map(k=>+k.split(":")[0]))].forEach(a=>addMistake(ts.r.s,a,null));else m.ks.forEach(k=>{const [a,w]=k.split(":").map(Number);addMistake(ts.r.s,a,w);});
     ts.log.add(id);tlMark(ts);again(b);toast("سُجّل في الأخطاء");});
-  el.querySelectorAll("[data-tsno]").forEach(b=>b.onclick=()=>{const m=tsNotes().find(x=>x.id===b.dataset.tsno);if(m&&m.t==="p")m.ks.forEach(k=>ts.pk.delete(k));else if(m&&/[xc]/.test(m.t)){(ts.no=ts.no||[]).push(m.id);ts.ext=ts.ext.filter(x=>x.t+x.k!==m.id);}else if(m){(ts.no=ts.no||[]).push(...m.ks);m.ks.forEach(k=>{ts.seen.add(k);ts.bad.delete(k);});}tlMark(ts);again(b);});}
+  el.querySelectorAll("[data-tsno]").forEach(b=>b.onclick=()=>{const m=tsNotes().find(x=>x.id===b.dataset.tsno);if(m&&m.t==="p")m.ks.forEach(k=>ts.pk.delete(k));else if(m&&/[xc]/.test(m.t)){(ts.no=ts.no||[]).push(m.id);ts.ext=ts.ext.filter(x=>x.t+x.k!==m.id);}else if(m){(ts.no=ts.no||[]).push(...m.ks);m.ks.forEach(k=>{ts.seen.add(k);ts.bad.delete(k);});}tlMark(ts);tsRegrade(ts);again(b);});}
 function renderTasmi(){const el=document.getElementById("v-tasmi");
   if(!Q){el.innerHTML=`<p class="help">جارٍ التحميل…</p>`;loadQ().then(()=>{if(view==="tasmi")renderTasmi();}).catch(()=>{el.innerHTML=`<p class="help">تعذّر تحميل المصحف.</p>`;});return;}
   if(!tsEng&&!tsLd&&!tsErr&&tsReadyBefore())tsLoad();
@@ -185,7 +185,7 @@ function tsApply(lines,T){const t=today(),done=[],part=[];
     if(pct<.9){part.push({lab:labelOf(it),pct:Math.round(pct*100)});return;}
     let n=0,est=false;L.forEach(m=>{const o=[Math.max(m.r.a,it.from),Math.min(m.r.a2,it.to)];
       if(T&&m.id===T.id)n+=tsNotes(T).filter(x=>x.t!=="p"&&x.ks.some(k=>{const a=+k.split(":")[0];return a>=o[0]&&a<=o[1];})).length;
-      else {est=true;n+=Math.round(Math.max(0,(m.c||0)-(m.nn??(m.no||[]).length))*rangeH(m.r.s,o[0],o[1])/(rangeH(m.r.s,m.r.a,m.r.a2)||1));}});
+      else {est=true;n+=Math.round(Math.max(0,m.c||0)*rangeH(m.r.s,o[0],o[1])/(rangeH(m.r.s,m.r.a,m.r.a2)||1));}});
     done.push(tsRevItem(id,it,n,est));});
   return {done,part,used:[...new Set(lines.map(m=>m.id))]};}
 function tsAutoRev(T){T.auto=null;if(HUF()||T.mb||!T.r)return;const t=today();
@@ -197,7 +197,11 @@ function tsAutoRev(T){T.auto=null;if(HUF()||T.mb||!T.r)return;const t=today();
 function tsAutoHTML(T){const R=T&&T.auto;if(!R||(!R.done.length&&!R.part.length))return "";const K={easy:"متقن",mid:"متوسط",hard:"صعب"};
   return `<div class="card ts-auto" role="status">${R.done.length?`<b>حُسبت مراجعة اليوم</b><ul>${R.done.map(x=>`<li><span>${esc(x.lab)}</span><span class="ts-auto-k ${x.kind}">${K[x.kind]}${x.n?` · ${x.n} ${x.n===1?"ملاحظة":"ملاحظات"}`:""}</span><span class="meta">القادمة بعد ${daysTxt(x.next)}</span></li>`).join("")}</ul><button class="linkbtn sm" id="tsAutoUndo">تراجع: لا تحسبها</button>`:""}
     ${R.part.length?`<p class="help" style="margin:${R.done.length?"8px":"0"} 0 0"><b>من مراجعة اليوم:</b> ${R.part.map(x=>`سمّعت اليوم ${x.pct}% من ${esc(x.lab)}`).join("، ")}. يُحسب المقطع مراجعةً حين تسمّع 90% منه اليوم، في تسميع واحد أو أكثر.</p>`:""}</div>`;}
-function tsAutoUndo(){if(!tsRevUndo)return;const t=today(),b=tsRevUndo;state.items=b.items;if(b.log)state.log[t]=b.log;else delete state.log[t];if(b.rH)state.rH[t]=b.rH;else delete state.rH[t];if(b.rvd!==undefined){const v=JSON.parse(b.rvd);state.rvd=state.rvd||{};if(v)state.rvd[t]=v;else delete state.rvd[t];}tsRevUndo=null;if(ts)ts.auto=null;save();if(view==="tasmi")renderTasmi();toast("لم تُحسب مراجعة");}
+function tsRevBack(){const t=today(),b=tsRevUndo;state.items=b.items;if(b.log)state.log[t]=b.log;else delete state.log[t];if(b.rH)state.rH[t]=b.rH;else delete state.rH[t];if(b.rvd!==undefined){const v=JSON.parse(b.rvd);state.rvd=state.rvd||{};if(v)state.rvd[t]=v;else delete state.rvd[t];}tsRevUndo=null;}
+function tsAutoUndo(){if(!tsRevUndo)return;tsRevBack();if(ts)ts.auto=null;save();if(view==="tasmi")renderTasmi();toast("لم تُحسب مراجعة");}
+// «ليس خطأ» on the recitation just counted: the grade and the next date are worked out again without that note
+function tsRegrade(T){if(!T.auto||!T.auto.done.length||!tsRevUndo)return;const K={easy:"متقن",mid:"متوسط",hard:"صعب"},was=T.auto.done.map(x=>x.kind).join();tsRevBack();tsAutoRev(T);save();
+  const d=T.auto?T.auto.done:[];if(d.length&&d.map(x=>x.kind).join()!==was)toast("صار التقييم: "+[...new Set(d.map(x=>K[x.kind]))].join("، "));}
 // the grade follows the length: in about one page 0 notes = متقن, 1–2 = متوسط; in ten pages up to 3 = متقن, up to 10 = متوسط
 // est: the notes were shared out by length (a kept line, not the recitation itself): never graded «صعب» on a guess
 function tsRevItem(id,it,n,est){const t=today(),pg=Math.max(1,itemH(it)*604/60);let kind=n<=Math.floor(pg*.3)?"easy":n<=Math.max(2,Math.round(pg))?"mid":"hard";if(est&&kind==="hard")kind="mid";
