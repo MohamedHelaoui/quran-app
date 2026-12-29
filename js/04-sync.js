@@ -1,6 +1,8 @@
 // ---- Accounts and sync (Supabase) ----
 // Each user has one row in public.user_state (RLS: a user can only read and write their own row).
 const SB_URL="https://vrvpqfchiihovgmlqngl.supabase.co", SB_KEY="sb_publishable_TgH8dqDjyUgw150Pv9_yQg_39_OXj7G";
+// only this project's session: other apps on the same github.io address keep theirs in the same localStorage
+const SB_TOKEN="sb-"+new URL(SB_URL).hostname.split(".")[0]+"-auth-token";
 let sb=null, sbUser=null, rtChan=null;
 function stateRef(uid){return {set:async body=>{const {error}=await sb.from("user_state").upsert({user_id:uid,data:body,updated_at:new Date().toISOString()});
   if(error){throw {code:(error.code==="42501"||error.code==="PGRST301")?"invalid_argument":"unavailable",message:error.message};}}};}
@@ -38,7 +40,7 @@ async function startUser(u){
 let offStart=false;
 function storedUser(){
   try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i);
-    if(/^sb-.+-auth-token$/.test(k)){ const j=JSON.parse(localStorage.getItem(k)||"null"); const u=j&&(j.user||(j.currentSession&&j.currentSession.user)); if(u&&u.id) return u; } } }catch(e){}
+    if(k===SB_TOKEN){ const j=JSON.parse(localStorage.getItem(k)||"null"); const u=j&&(j.user||(j.currentSession&&j.currentSession.user)); if(u&&u.id) return u; } } }catch(e){}
   return null;
 }
 function startOffline(u){
