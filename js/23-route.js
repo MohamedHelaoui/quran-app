@@ -41,7 +41,8 @@ function rtApply(h){const p=h.replace(/^#\/?/,"").split("/").map(x=>{try{return 
 window.addEventListener("popstate",()=>{if(rtInit)rtApply(location.hash);});
 // every render keeps the address up to date (page turns replace it, a new screen adds a step to go back)
 function rtBoot(){if(rtInit||!modeReady||typeof state==="undefined"||!state)return false;rtInit=true;firstView=true;
-  if(location.hash.length>2&&location.hash!==rtHash()){setTimeout(()=>rtApply(location.hash),0);return true;}return false;}
+  if(location.hash.length>2&&location.hash!==rtHash()){const h0=location.hash;rtSkip=true; // keep the address asked for: the first render must not replace it
+    setTimeout(()=>rtApply(h0),0);return true;}return false;}
 {const wrap=f=>function(){const r=f.apply(this,arguments);if(rtBoot())return r;rtSync();return r;};
   render=wrap(render);renderMushaf=wrap(renderMushaf);renderList=wrap(renderList);renderAdhkar=wrap(renderAdhkar);}
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-mttab]");if(!t)return;mtTab=t.dataset.mttab;renderList();window.scrollTo(0,0);});
