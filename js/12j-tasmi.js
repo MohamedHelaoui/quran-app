@@ -96,16 +96,24 @@ function tsTextHTML(){const r=ts?ts.r:tsR;const B=tsBadAt();
     const aya=(s,a)=>{if(!inR(s,a)){const P=ayaParts(Q.t[s-1][a-1]),parts=P.words.map(esc);parts[parts.length-1]+=`<span class="anum">${esc(P.num)}</span>`;return {parts};}const x=W(a),parts=x.w.slice();parts[parts.length-1]+=x.n;return {parts};};
     return `<div class="mushaf m-box ts-box m15${noSur?" ts-nosur":""}">${r.a>1&&!noSur?`<div class="s-head">سورة ${SURAHS[r.s-1][0]}</div>`:""}${pages.map(pg=>page15HTML(pg,aya,()=>"",()=>-1,inR)+`<div class="tk-pgn"><span>${pg}</span></div>`).join("")}</div>`;
   }finally{RIW=riw;}}
-// the topics of the ayat, to help recall: a thin title line where each topic begins (and at the top of the passage).
-// A line where a new topic begins goes under the new one.
-let tsTh=(()=>{try{return localStorage.getItem("quran-tsth")!=="0";}catch(e){return true;}})();
-function tsTopics(c){if(!tsTh||tsTab==="mb"||!ts&&!tsR||c.querySelector(".ts-th"))return;if(!THM){loadThemes();return;}const s=(ts?ts.r:tsR).s;let cur;
+// the topics of the ayat, to help recall, in the way he picks (0 none):
+// 1 = a thin title line where each topic begins (and at the top of the passage); a line where a new topic begins goes under it
+// 2 = a soft colour behind the lines of each topic, and the title of the topic he is in above the buttons
+let tsTh=(()=>{try{const v=localStorage.getItem("quran-tsth");return v==="0"?0:v==="2"?2:1;}catch(e){return 1;}})();
+function tsTopics(c){if(!tsTh||tsTab==="mb"||!ts&&!tsR||c.querySelector(".ts-th,.ln[data-th]"))return;if(!THM){loadThemes();return;}const s=(ts?ts.r:tsR).s;let cur;
   c.querySelectorAll(".m15-lines .ln").forEach(l=>{const ks=[...l.querySelectorAll("[data-ts]")].map(x=>x.dataset.ts.split(":").map(Number));if(!ks.length)return;
     const st=ks.filter(([a,w])=>{if(w)return false;const k=THM.at.get(s+":"+a);return k!==undefined&&THM.at.get(s+":"+(a-1))!==k;}).pop();
-    const k=THM.at.get(s+":"+(st||ks[0])[0]);if(k===cur)return;cur=k;const t=(THM.secs[k]||{}).t;if(!t)return;
+    const k=THM.at.get(s+":"+(st||ks[0])[0]);
+    if(tsTh===2){if(k!==undefined)l.dataset.th=k%8;return;}
+    if(k===cur)return;cur=k;const t=(THM.secs[k]||{}).t;if(!t)return;
     const d=document.createElement("div");d.className="ts-th";d.dataset.th=k%8;d.dir="auto";d.innerHTML=`<span>${esc(t)}</span>`;l.before(d);});}
+// way 2: the title of the topic of the last word heard (before he starts: of the first ayah)
+function tsTopicNow(){if(tsTh!==2||tsTab==="mb"||!THM||!ts&&!tsR)return;const bar=document.querySelector("#v-tasmi .ts-bar");if(!bar)return;
+  const r=ts?ts.r:tsR,a=ts&&ts.pos>=0?+ts.seq[ts.pos].split(":")[0]:r.a,k=THM.at.get(r.s+":"+a),t=k===undefined?"":(THM.secs[k]||{}).t||"";
+  let e=document.getElementById("tsTp");if(!e){e=document.createElement("div");e.id="tsTp";e.className="ts-tp";e.dir="auto";bar.prepend(e);}
+  e.hidden=!t;if(e.textContent!==t)e.textContent=t;if(t)e.dataset.th=k%8;}
 // the largest letters at which every line still fits across
-function tsFit(){const c=document.querySelector("#v-tasmi .ts-box.m15");if(!c)return;tsTopics(c);c.style.setProperty("--mfs","20px");c.classList.add("msr");
+function tsFit(){const c=document.querySelector("#v-tasmi .ts-box.m15");if(!c)return;tsTopics(c);tsTopicNow();c.style.setProperty("--mfs","20px");c.classList.add("msr");
   let cw=0,mx=1;c.querySelectorAll(".m15-lines").forEach(x=>cw=Math.max(cw,x.clientWidth));c.querySelectorAll(".m15-lines .ln").forEach(l=>{mx=Math.max(mx,l.getBoundingClientRect().width);});c.classList.remove("msr");
   if(cw)c.style.setProperty("--mfs",Math.min(40,Math.floor(20*cw/mx*0.97*2)/2)+"px");}
 window.addEventListener("resize",()=>{if(view==="tasmi")tsFit();});
@@ -117,7 +125,7 @@ function tsLeft(T){const n=T.pos+1,w=T.seq.length,t=T.t0?tsSpent(T):0;if(T.pause
 function tsClock(){const a=document.getElementById("tsCk"),b=document.getElementById("tsLf");if(!ts||!a)return;const x=tsTime(tsSpent(ts)),y=tsLeft(ts);if(a.textContent!==x)a.textContent=x;if(b&&b.textContent!==y)b.textContent=y;}
 // he went into a like ayah further on: he is told where he is, without the word that comes next
 function tsSlip(){const e=document.getElementById("tsSl"),on=ts&&ts.st==="rec"&&ts.slip>=0&&ts.pos>=0;if(!e)return;const a=k=>k.split(":")[0],x=on?`هذه من الآية ${a(ts.seq[ts.slip])}، وأنت في الآية ${a(ts.seq[ts.pos])}`:"";if(e.textContent!==x)e.textContent=x;}
-function tsPaint(){if(!ts||view!=="tasmi")return;const B=tsBadAt();document.querySelectorAll("#v-tasmi [data-ts]").forEach(s=>{if(ts.idx.has(s.dataset.ts))s.className="tsw "+tsCls(s.dataset.ts,B);});
+function tsPaint(){if(!ts||view!=="tasmi")return;tsTopicNow();const B=tsBadAt();document.querySelectorAll("#v-tasmi [data-ts]").forEach(s=>{if(ts.idx.has(s.dataset.ts))s.className="tsw "+tsCls(s.dataset.ts,B);});
   const n=document.getElementById("tsN");if(n)n.textContent=tsCount();
   const cur=ts.seq[ts.pos];if(cur&&ts.st==="rec"){const el=document.querySelector(`#v-tasmi [data-ts="${cur}"]`);if(el){const y=el.getBoundingClientRect();if(y.bottom>window.innerHeight*.68||y.top<60)window.scrollBy({top:y.top-window.innerHeight*.35,behavior:"smooth"});}}}
 function tsCount(){const n=tsNotes().length;return ts.seen.size+" من "+ts.seq.length+" كلمة"+(n?" · ملاحظات: "+n:"");}
@@ -174,7 +182,7 @@ function renderTasmi(){const el=document.getElementById("v-tasmi");
   el.innerHTML=`<div class="tk-top"><button class="icon-nav" id="tsBack" aria-label="رجوع">→</button><div class="grow"><div class="tk-t">التسميع <span class="ts-beta">تجريبي</span></div><div class="meta">سورة ${esc(SURAHS[r.s-1][0])} ${r.a}–${r.a2} · قالون${old&&ts.id?" · "+esc(tlWhen(ts.id)):""}</div></div></div>
     ${run||old?"":tsTabsHTML()+`<div class="card ts-set"><div class="tk-row"><select id="tsS" aria-label="السورة">${surOpts(r.s)}</select></div><div class="tk-row"><label class="meta">من آية <input type="number" id="tsA" min="1" max="${L}" value="${r.a}"></label><label class="meta">إلى آية <input type="number" id="tsA2" min="1" max="${L}" value="${r.a2}"></label></div>
       <label class="setting" style="cursor:pointer;margin-top:8px"><span class="meta" style="color:var(--ink)">أخفِ الآيات، وتظهر الكلمات حين أقرؤها</span><input type="checkbox" id="tsHide" ${tsHide?"checked":""} style="width:22px;height:22px;flex:none"></label>
-      <label class="setting" style="cursor:pointer;margin-top:8px"><span class="meta" style="color:var(--ink)">مواضيع الآيات بين الأسطر</span><input type="checkbox" id="tsTh" ${tsTh?"checked":""} style="width:22px;height:22px;flex:none"></label></div>`}
+      <div class="meta" style="color:var(--ink);margin:10px 0 4px">مواضيع الآيات</div><div class="seg-ctl ts-tabs" role="group" aria-label="مواضيع الآيات">${[[1,"سطر عنوان"],[2,"لون"],[0,"بلا"]].map(([k,n])=>`<button data-tsth="${k}" class="${tsTh===k?"on":""}" aria-pressed="${tsTh===k}">${n}</button>`).join("")}</div></div>`}
     ${ts&&ts.st==="done"?tsAutoHTML(ts)+tsResHTML():""}
     ${tsErr?`<p class="ts-err" role="alert">${esc(tsErr)}</p>`:""}
     ${old?"":tsLoadHTML()}
@@ -186,7 +194,7 @@ function renderTasmi(){const el=document.getElementById("v-tasmi");
   on("tsBack",()=>{if(old){ts=null;renderTasmi();window.scrollTo(0,0);return;}const k=tsBackTk;tsBackTk=null;tsStop(true);ts=null;const x=k&&state.rv.find(y=>y.k==="t"&&tkKey(y)===k);if(x)tkOpen(x);else setView("mushaf");});
   on("tsGo",()=>{tsErr="";if(old){tsTab="p";tsR={...ts.r};}tsStart();});
   const hd=document.getElementById("tsHide");if(hd)hd.onchange=()=>{tsHide=hd.checked;try{localStorage.setItem("quran-tshide",tsHide?"1":"0");}catch(e){}};
-  const th=document.getElementById("tsTh");if(th)th.onchange=()=>{tsTh=th.checked;try{localStorage.setItem("quran-tsth",tsTh?"1":"0");}catch(e){}renderTasmi();};
+  el.querySelectorAll("[data-tsth]").forEach(b=>b.onclick=()=>{tsTh=+b.dataset.tsth;try{localStorage.setItem("quran-tsth",b.dataset.tsth);}catch(e){}renderTasmi();});
   const S=document.getElementById("tsS");if(S){const A=document.getElementById("tsA"),B=document.getElementById("tsA2");
     S.onchange=()=>{const s=+S.value;tsR={s,a:1,a2:Math.min(lastAya(s),10)};ts=null;tsErr="";renderTasmi();};
     const up=f=>{const c=v=>Math.min(L,Math.max(1,Math.round(Number(v))||1));let a=c(A.value),b=c(B.value);if(b<a){if(f)b=a;else a=b;}tsR={s:r.s,a,a2:b};ts=null;tsErr="";renderTasmi();};A.onchange=()=>up(true);B.onchange=()=>up(false);}
