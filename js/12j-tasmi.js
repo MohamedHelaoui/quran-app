@@ -62,22 +62,27 @@ function tsStart(q){   // q = a question of the test (js/12l-musabaqa.js): its o
   renderTasmi();
   try{T.ses=tsEng.startMemorization(tsPassage(r));}catch(e){prep.release();tsMicErr(e);return;}
   T.tm=setInterval(()=>tsTick(T),200);
-  tsEng.listen(T.ses,{prepared:prep,onLevel:db=>{T.lv=T.paused?0:Math.max(0,Math.min(1,(db+60)/45));const m=document.getElementById("tsLv");if(m)m.style.transform="scaleX("+T.lv.toFixed(2)+")";},
-    onError:e=>{console.error("tasmi",e);if(ts===T&&T.st==="rec"){toast("توقّف التسميع بسبب خطأ");tsStop();}}})
+  tsListen(T,prep)
   .then(m=>{T.mic=m;if(ts!==T||T.st!=="wait"){m.stop().catch(()=>{});return;}T.st="rec";T.t0=Date.now();tsWake(true);renderTasmi();}).catch(e=>{if(ts===T)tsMicErr(e);});}
+// the microphone feeds the session of this recitation (again after a pause)
+function tsListen(T,prep){return tsEng.listen(T.ses,{prepared:prep,onLevel:db=>{T.lv=T.paused?0:Math.max(0,Math.min(1,(db+60)/45));const m=document.getElementById("tsLv");if(m)m.style.transform="scaleX("+T.lv.toFixed(2)+")";},
+  onError:e=>{console.error("tasmi",e);if(ts===T&&T.st==="rec"&&!T.paused){toast("توقّف التسميع بسبب خطأ");tsStop();}}});}
 function tsMicErr(e){ts=null;tsWake(false);console.error("tasmi",e);tsErr=e&&e.reason==="denied"?"لم يُسمح للتطبيق بالميكروفون. اسمح به من إعدادات المتصفح ثم أعد المحاولة.":"تعذّر تشغيل الميكروفون.";renderTasmi();}
 function tsStop(quiet){const T=ts;tsWake(false);if(!T||T.st==="end"||T.st==="done")return;
   if(quiet){T.st="done";if(ts===T)ts=null;if(T.mic)T.mic.stop().then(()=>T.ses.dispose()).catch(()=>{});return;}
   if(T.t0)T.dur=(T.paused?T.pt:Date.now())-T.t0;T.paused=false;T.st="end";renderTasmi();const fin=()=>{if(ts===T)tsFinal(T);if(T.ses)T.ses.dispose();if(ts===T)tlSave(T);if(ts!==T)return;T.st="done";tsAutoRev(T);renderTasmi();window.scrollTo(0,0);};
   (T.mic?T.mic.stop():Promise.resolve()).then(fin,fin);}
 function tsWake(on){try{if(on&&navigator.wakeLock)navigator.wakeLock.request("screen").then(l=>{if(ts&&ts.st==="rec")tsLock=l;else l.release();}).catch(()=>{});else if(!on&&tsLock){tsLock.release().catch(()=>{});tsLock=null;}}catch(e){}}
-// «توقّف مؤقت»: nothing is heard until «واصل»; the pause is not counted in the time
-function tsPause(){const T=ts;if(!T||T.st!=="rec"||!T.prep)return;const c=T.prep.context;
-  T.prep.stream.then(m=>{const tr=m.getTracks();
-    if(!T.paused){T.paused=true;T.pt=Date.now();tr.forEach(x=>x.enabled=false);c.suspend().catch(()=>{});tsWake(false);}
-    else{if(tr.some(x=>x.readyState==="ended")){toast("انقطع الميكروفون أثناء التوقّف");tsStop();return;}   // the system took the microphone while we were away
-      T.t0+=Date.now()-T.pt;T.te=Date.now();T.paused=false;tr.forEach(x=>x.enabled=true);c.resume().catch(()=>{});tsWake(true);}
-    const l=document.getElementById("tsLv");if(l)l.style.transform="scaleX(0)";if(ts===T&&view==="tasmi")renderTasmi();});}
+// «توقّف مؤقت»: the microphone is given back, and «واصل» opens it anew on the same recitation (a phone may cut one that was
+// only muted, or ask again for the permission). The pause is not counted in the time.
+function tsPause(){const T=ts;if(!T||T.st!=="rec"||!T.prep||T.back)return;
+  if(!T.paused){T.paused=true;T.pt=Date.now();T.prep.release();tsWake(false);renderTasmi();return;}
+  let prep;try{prep=tsLib.prepareMicrophone();}catch(e){tsNoMic(e);return;}   // inside the tap (iPhone/iPad)
+  T.back=true;tsListen(T,prep).then(m=>{T.back=false;if(ts!==T||T.st!=="rec"){prep.release();return;}   // ended meanwhile: not m.stop(), the session is closed already
+      T.prep=prep;T.mic=m;T.t0+=Date.now()-T.pt;T.te=Date.now();T.paused=false;tsWake(true);if(view==="tasmi")renderTasmi();})
+    .catch(e=>{T.back=false;prep.release();if(ts===T&&T.st==="rec")tsNoMic(e);});}
+// the recitation stays paused: he can try «واصل» again, or end it
+function tsNoMic(e){console.error("tasmi",e);toast(e&&e.reason==="denied"?"لم يُسمح بالميكروفون. اسمح به ثم اضغط «واصل»":"تعذّر تشغيل الميكروفون. اضغط «واصل» مرة أخرى");}
 function tsBadAt(){return ts?ts.bad:new Map();}
 function tsCls(k,B){const t=B.get(k);const i=ts.idx.get(k);const x=(ts.ext.some(y=>y.t==="x"&&y.k===k)?" ts-x":"")+(ts.ext.some(y=>y.t==="c"&&(y.ks||[y.k]).includes(k))?" ts-c":"")+(ts.pk&&ts.pk.has(k)?" ts-pk":"");return tsCls0(k,t,i)+x;}
 function tsCls0(k,t,i){if(t)return t==="o"?"ts-o":t==="h"?"ts-hf":t==="m"?"ts-c":"ts-w";if(ts.seen.has(k))return "ts-ok";return (tsHide||ts.mb)&&ts.st!=="done"&&i>Math.max(ts.peek,ts.pos)?"ts-h":"";}
