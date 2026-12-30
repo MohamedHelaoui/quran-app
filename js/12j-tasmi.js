@@ -81,9 +81,26 @@ function tsPause(){const T=ts;if(!T||T.st!=="rec"||!T.prep)return;const c=T.prep
 function tsBadAt(){return ts?ts.bad:new Map();}
 function tsCls(k,B){const t=B.get(k);const i=ts.idx.get(k);const x=(ts.ext.some(y=>y.t==="x"&&y.k===k)?" ts-x":"")+(ts.ext.some(y=>y.t==="c"&&(y.ks||[y.k]).includes(k))?" ts-c":"")+(ts.pk&&ts.pk.has(k)?" ts-pk":"");return tsCls0(k,t,i)+x;}
 function tsCls0(k,t,i){if(t)return t==="o"?"ts-o":t==="h"?"ts-hf":t==="m"?"ts-c":"ts-w";if(ts.seen.has(k))return "ts-ok";return (tsHide||ts.mb)&&ts.st!=="done"&&i>Math.max(ts.peek,ts.pos)?"ts-h":"";}
-function tsTextHTML(){const r=ts?ts.r:tsR;const B=tsBadAt();let h="";
-  for(let a=r.a;a<=r.a2;a++){const {words,num}=ayaParts(Q.t[r.s-1][a-1]);h+=words.map((x,w)=>`<span class="tsw ${ts&&ts.idx.has(a+":"+w)?tsCls(a+":"+w,B):""}" data-ts="${a}:${w}">${esc(x)}</span>`).join(" ")+`<span class="anum">${esc(num)}</span> `;}
-  return `<div class="mushaf m-box ts-box"><div class="m-text">${h}</div></div>`;}
+// the passage is laid out like the printed page (15 lines, as in the huffaz review): only its lines, the other words on them not shown.
+// Before the line data and the font are there, it is plain running text.
+function ts15(){if(!LNQ){loadLines();return false;}
+  if(document.fonts&&!document.fonts.check("20px Qaloon")){if(!fontWait){fontWait=true;document.fonts.load("20px Qaloon").then(()=>{fontWait=false;L15.clear();WCACHE.clear();if(view==="tasmi")renderTasmi();}).catch(()=>{fontWait=false;});}return false;}
+  return true;}
+function tsTextHTML(){const r=ts?ts.r:tsR;const B=tsBadAt();
+  const W=a=>{const {words,num}=ayaParts(Q.t[r.s-1][a-1]);return {w:words.map((x,w)=>`<span class="tsw ${ts&&ts.idx.has(a+":"+w)?tsCls(a+":"+w,B):""}" data-ts="${a}:${w}">${esc(x)}</span>`),n:`<span class="anum">${numLat?`\u00a0<span class="ao">${esc(latNum(num))}</span>`:esc(num)}</span>`};};
+  // in a test the surah is not named until he asks or finishes
+  const noSur=ts&&ts.mb&&ts.st!=="done"&&mbC.sc!=="s"&&!(mb&&mb.Q[mb.i]&&mb.Q[mb.i].nm);
+  if(!ts15()){let h="";for(let a=r.a;a<=r.a2;a++){const x=W(a);h+=x.w.join(" ")+x.n+" ";}return `<div class="mushaf m-box ts-box"><div class="m-text">${h}</div></div>`;}
+  const riw=RIW;RIW="q";   // the recitation is Qalun, whatever the mushaf tab shows
+  try{const inR=(s,a)=>s===r.s&&a>=r.a&&a<=r.a2,pages=[];for(let a=r.a;a<=r.a2;a++){const p=Q.p[r.s-1][a-1];if(pages[pages.length-1]!==p)pages.push(p);}
+    const aya=(s,a)=>{if(!inR(s,a)){const P=ayaParts(Q.t[s-1][a-1]),parts=P.words.map(esc);parts[parts.length-1]+=`<span class="anum">${esc(P.num)}</span>`;return {parts};}const x=W(a),parts=x.w.slice();parts[parts.length-1]+=x.n;return {parts};};
+    return `<div class="mushaf m-box ts-box m15${noSur?" ts-nosur":""}">${r.a>1&&!noSur?`<div class="s-head">سورة ${SURAHS[r.s-1][0]}</div>`:""}${pages.map(pg=>page15HTML(pg,aya,()=>"",()=>-1,inR)+`<div class="tk-pgn"><span>${pg}</span></div>`).join("")}</div>`;
+  }finally{RIW=riw;}}
+// the largest letters at which every line still fits across
+function tsFit(){const c=document.querySelector("#v-tasmi .ts-box.m15");if(!c)return;c.style.setProperty("--mfs","20px");c.classList.add("msr");
+  let cw=0,mx=1;c.querySelectorAll(".m15-lines").forEach(x=>cw=Math.max(cw,x.clientWidth));c.querySelectorAll(".m15-lines .ln").forEach(l=>{mx=Math.max(mx,l.getBoundingClientRect().width);});c.classList.remove("msr");
+  if(cw)c.style.setProperty("--mfs",Math.min(40,Math.floor(20*cw/mx*0.97*2)/2)+"px");}
+window.addEventListener("resize",()=>{if(view==="tasmi")tsFit();});
 // the time since the reciting began, and about how much is left at the pace so far (in words)
 const tsTime=ms=>{const s=Math.floor(ms/1000),h=Math.floor(s/3600),z=n=>String(n).padStart(2,"0");return (h?h+":"+z(Math.floor(s/60)%60):Math.floor(s/60))+":"+z(s%60);};
 // a kept recitation: the time of its last sound (frames of 40 ms)
@@ -128,6 +145,7 @@ function tsRunHTML(){return `<span class="ts-sl" id="tsSl" role="status"></span>
 function tsTabsHTML(){return `<div class="seg-ctl ts-tabs" role="group" aria-label="نوع التسميع">${[["p","تسميع مقطع"],["mb","مسابقة"],["old","السابقة"]].map(([k,n])=>`<button data-tstab="${k}" class="${tsTab===k?"on":""}" aria-pressed="${tsTab===k}">${n}</button>`).join("")}</div>`;}
 // the buttons shared by the passage and the test
 function tsBind(el){const on=(i,f)=>{const b=document.getElementById(i);if(b)b.onclick=f;};
+  tsFit();
   on("tsDl",()=>{tsLoad();renderTasmi();}); on("tsEnd",()=>tsStop()); on("tsPz",tsPause); on("tsDg",tsSaveDiag);
   on("tsPeek",()=>{const i=Math.max(ts.peek,ts.pos)+1;if(i>=ts.seq.length)return;ts.peek=i;ts.hint++;if(tsHide||ts.mb)ts.pk.add(ts.seq[i]);tsPaint();});
   el.querySelectorAll("[data-tstab]").forEach(b=>b.onclick=()=>{if(tsTab===b.dataset.tstab)return;ts=null;tsErr="";tsTab=b.dataset.tstab;renderTasmi();});

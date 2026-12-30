@@ -6,7 +6,7 @@ let LNQ=null, lnLoading=null, m15=(()=>{try{return localStorage.getItem("quran-1
 const L15=new Map(), WCACHE=new Map(); let mCtx=null, fontWait=false;
 function loadLines(){
   if(LNQ||lnLoading) return;
-  lnLoading=fetch("lines.json").then(r=>{if(!r.ok)throw new Error("http");return r.json();}).then(d=>{LNQ=d.q;L15.clear();if(view==="mushaf")renderMushaf();}).catch(()=>{lnLoading=null;});
+  lnLoading=fetch("lines.json").then(r=>{if(!r.ok)throw new Error("http");return r.json();}).then(d=>{LNQ=d.q;L15.clear();if(view==="mushaf")renderMushaf();else if(view==="tasmi")renderTasmi();}).catch(()=>{lnLoading=null;});
 }
 function lnFont(){return isH()?"Hafs":"Qaloon";}
 function on15(){
