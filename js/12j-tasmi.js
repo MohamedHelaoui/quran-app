@@ -132,13 +132,41 @@ function tsCount(){const n=tsNotes().length;return ts.seen.size+" من "+ts.seq.
 const tsName=b=>(b.om?"تركتَها ثم رجعتَ إليها":TS_N[b.t])+(b.ks.length===2?" (كلمتان)":b.ks.length>2?" ("+b.ks.length+" كلمات)":"");
 const tsSay=b=>b.say?`<div class="ts-say"><span class="meta">سمعتُ:</span> ${esc(b.say)}</div>`:"";
 const tsActs=b=>ts.log.has(b.id)?`<span class="meta">✓ سُجّل</span>`:`<div class="ts-acts"><button class="btn sm" data-tslog="${esc(b.id)}">سجّله</button><button class="btn ghost sm" data-tsno="${esc(b.id)}">${b.t==="p"?"تجاهلها":"ليس خطأ"}</button></div>`;
+// «قد يكون التبس عليك بـ»: other places of the mushaf that a note may come from. A place counts when it shares the words before
+// (or after) the slip, and, where something else was heard, goes on with what was heard; for words left out, goes straight on without them.
+let tsFlat=null;
+function tsWords(){if(tsFlat)return tsFlat;const N=normIndex(),F=[],at=new Map();N.forEach((S,s)=>S.forEach((A,a)=>A.forEach((n,w)=>{if(!n)return;at.set((s+1)+":"+(a+1)+":"+w,F.length);F.push({n,s:s+1,a:a+1,w});})));return tsFlat={F,at};}
+// two words alike enough (the heard letters are not exact): equal, or one letter apart in a word of three or more
+function tsAlike(x,y){if(x===y)return true;if(!x||!y||Math.min(x.length,y.length)<3||Math.abs(x.length-y.length)>1)return false;let i=0;while(i<x.length&&x[i]===y[i])i++;let j=0;while(j<x.length-i&&j<y.length-i&&x[x.length-1-j]===y[y.length-1-j])j++;return Math.max(x.length,y.length)-i-j<=1;}
+function tsLikely(b,r){if(b.t==="h")return [];const {F,at}=tsWords(),ks=b.ks.map(k=>k.split(":").map(Number));
+  const idx=ks.map(([a,w])=>at.get(r.s+":"+a+":"+w)).filter(i=>i!==undefined);if(!idx.length)return [];
+  const extra=b.t==="x",p=Math.min(...idx)+(extra?1:0),q=extra?p:Math.max(...idx)+1;   // the slip is F[p..q), for added words an empty place
+  const say=b.say?b.say.split(" ").map(normAr).filter(Boolean):[];
+  const near=new Set();for(let i=p;i<Math.max(q,p+1)&&F[i];i++)curAyat(F[i].s,F[i].a).forEach(x=>near.add(x.s+":"+x.a));
+  const same=(i,j,s)=>F[i]&&F[j]&&F[i].s===r.s&&F[j].s===s&&F[i].n===F[j].n;
+  const out=[];for(let j=1;j<F.length;j++){if(j>=p-1&&j<=q+1)continue;const s=F[j].s;
+    let L=0;while(L<4&&same(p-1-L,j-1-L,s))L++;
+    let H=0;while(H<say.length&&F[j+H]&&F[j+H].s===s&&tsAlike(F[j+H].n,say[H]))H++;
+    const skip=b.t==="o"||b.t==="p";let R=0;const from=skip||extra?j+H:j+(say.length||q-p);while(R<4&&same(q+R,from+R,s))R++;
+    let ok;if(say.length)ok=H>0&&(L>=1||R>=1||H>=3);
+    else if(b.t==="o")ok=L>=1&&R>=1&&L+R>=3;                 // there the same words go on without the ones left out
+    else ok=L>=2&&!(q>p&&tsAlike(F[j].n,F[p].n));             // the same words before, then something else
+    if(!ok)continue;const k=F[j].s+":"+F[j].a;
+    out.push({s,a:F[j].a,j,L,n:Math.max(say.length?H:q-p,1),sc:L*2+R+H*4+(near.has(k)?3:0)+(s===r.s?1:0)});}
+  out.sort((x,y)=>y.sc-x.sc||x.j-y.j);const seen=new Set();return out.filter(x=>{const k=x.s+":"+x.a;if(seen.has(k))return false;seen.add(k);return true;}).slice(0,3);}
+// the place as it is in the mushaf: a few words before, what differs marked, a few words after
+function tsSnip(c){const {F}=tsWords(),f=F[c.j],W=ayaParts(Q.t[f.s-1][f.a-1]).words,e=F[c.j+c.n-1],end=e&&e.s===f.s&&e.a===f.a?e.w:f.w;
+  const before=W.slice(Math.max(0,f.w-4),f.w).map(esc).join(" "),after=W.slice(end+1,end+5).map(esc).join(" ");
+  return `<div class="ts-lk"><span class="meta">${esc(SURAHS[f.s-1][0])} ${f.a}</span><div class="ts-q">${f.w>4?"… ":""}${before} <mark>${W.slice(f.w,end+1).map(esc).join(" ")}</mark> ${after}${end+5<W.length?" …":""}</div></div>`;}
+function tsLikelyHTML(b){if(b.t==="h"||!ts)return "";let L=[];try{L=tsLikely(b,ts.r);}catch(e){console.error("tasmi",e);}
+  return L.length?`<div class="ts-lks"><div class="meta"><b>قد يكون التبس عليك بـ:</b></div>${L.map(tsSnip).join("")}</div>`:`<div class="meta ts-lks">لم أجد موضعًا يشبهه.</div>`;}
 // at the end, each marked word opens a small window with its own note: under the mouse, or by a tap
 function tsPops(el){const box=el.querySelector(".ts-box");if(!box||!ts||ts.st!=="done")return;const by=new Map();tsNotes().forEach(b=>b.ks.forEach(k=>{if(!by.has(k))by.set(k,[]);by.get(k).push(b);}));if(!by.size)return;
   const pop=document.createElement("div");pop.className="ts-pop";pop.id="tsPop";pop.setAttribute("role","dialog");pop.setAttribute("aria-label","الملاحظة");pop.hidden=true;box.appendChild(pop);let cur=null,pin=false,tm=0;
   const hide=()=>{clearTimeout(tm);if(cur){cur.classList.remove("ts-on");cur.setAttribute("aria-expanded","false");}cur=null;pin=false;pop.hidden=true;};
   const later=()=>{clearTimeout(tm);if(!pin)tm=setTimeout(hide,250);};
   const show=(w,p)=>{clearTimeout(tm);if(cur!==w){hide();cur=w;w.classList.add("ts-on");w.setAttribute("aria-expanded","true");
-      pop.innerHTML=by.get(w.dataset.ts).map(b=>`<div class="ts-pi"><b>${tsName(b)}</b>${b.t==="x"?`<div class="meta">بعد هذه الكلمة</div>`:""}${tsSay(b)}${tsActs(b)}</div>`).join("");pop.hidden=false;tsActBind(pop);
+      pop.innerHTML=by.get(w.dataset.ts).map(b=>`<div class="ts-pi"><b>${tsName(b)}</b>${b.t==="x"?`<div class="meta">بعد هذه الكلمة</div>`:""}${tsSay(b)}${tsActs(b)}${tsLikelyHTML(b)}</div>`).join("");pop.hidden=false;tsActBind(pop);
       const B=box.getBoundingClientRect(),R=[...w.getClientRects()][0]||w.getBoundingClientRect(),W=pop.offsetWidth,H=pop.offsetHeight;pop.style.left=Math.max(6,Math.min(B.width-W-8,R.left+R.width/2-B.left-W/2))+"px";
       const dn=R.bottom+H+90<innerHeight||R.top-H<70;pop.style.top=(dn?R.bottom-B.top+4:R.top-B.top-H-4)+"px";}
     pin=p||pin;};
