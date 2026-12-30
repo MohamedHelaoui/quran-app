@@ -11,7 +11,7 @@ const tlWho=()=>sbUser?sbUser.id:"";   // each account sees its own recitations
 function tlMeta(T,at){return {id:at,r:T.r,n:T.seq.length,h:T.seen.size,t:tsSpent(T),c:tsNotes(T).length,mb:!!T.mb,u:tlWho(),log:[...T.log],no:T.no||[],pk:[...(T.pk||[])]};}
 async function tlPut(m,str){const z=await tlZip(str);await tlTx("readwrite",(M,D)=>{M.put(m);D.put(z,m.id);});
   const L=(await tlTx("readonly",M=>M.getAll())).sort((a,b)=>b.id-a.id);if(L.length>TL_MAX)await tlTx("readwrite",(M,D)=>{L.slice(TL_MAX).forEach(x=>{M.delete(x.id);D.delete(x.id);});});tlL=null;}
-function tlSave(T){if(!T.seen.size||!T.ev||!T.ev.length)return;const s=tsDiag(T);T.id=Date.now();tslPut(tlMeta(T,T.id));tlPut(tlMeta(T,T.id),s).catch(e=>{T.id=0;console.error("tasmi",e);toast("تعذّر حفظ التسميع على هذا الجهاز");});}
+function tlSave(T){if(!T.seen.size||!T.ev||!T.ev.length)return;const s=tsDiag(T);T.id=Date.now();const old=[T.from,T.snap];T.from=T.snap=0;tsMark(T,T.id);tslPut(tlMeta(T,T.id));tlPut(tlMeta(T,T.id),s).then(()=>tsDrop(old)).catch(e=>{T.id=0;console.error("tasmi",e);toast("تعذّر حفظ التسميع على هذا الجهاز");});}
 // an answer to a note
 function tlMark(T){if(!T.id)return;tlL=null;const m=tlMeta(T,T.id);tslPut(m);tlTx("readwrite",M=>{const q=M.get(T.id);q.onsuccess=()=>{if(q.result)M.put({...m,mb:q.result.mb});};}).catch(e=>console.error("tasmi",e));}
 function tlRun(d,m){const words=tjWords(tsRef,tsMapD,Q.t[d.r.s-1],d.r.s,d.r.a,d.r.a2),seq=words.map(w=>w.k);

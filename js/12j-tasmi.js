@@ -39,7 +39,8 @@ function tsLive(T){try{const ev=T.ses.evidence(),w0=Math.max(0,T.pos-45);T.at.pu
   const X=j.ext.filter(x=>inn(x.k));if(X.some(x=>!T.ext.some(y=>y.k===x.k&&y.t===x.t)))nw=true;T.ext=T.ext.filter(x=>!inn(x.k)).concat(X);if(nw&&navigator.vibrate)navigator.vibrate(60);tsPaint();}catch(e){console.error("tasmi",e);}}
 function tsFinal(T){try{T.ev=T.ses.evidence().slice();const j=tjJudge(tjFrames(T.ev,tsTok),T.words,0);T.j=j;T.bad=new Map(j.bad.map(b=>[b.k,b.t]));T.say=new Map(j.bad.map(b=>[b.k,b.say||""]));T.ext=j.ext;
   // green is only for what the judge itself heard: the words between the first and the last heard, less those left out or replaced
-  if(j.span){const [p,q]=j.span.map(k=>T.idx.get(k));T.seen=new Set(T.seq.filter((k,i)=>j.seen.has(k)||(i>=p&&i<=q&&!/[or]/.test(T.bad.get(k)||""))));}else j.seen.forEach(k=>T.seen.add(k));}catch(e){console.error("tasmi",e);}}
+  if(j.span){const [p,q]=j.span.map(k=>T.idx.get(k));T.seen=new Set(T.seq.filter((k,i)=>j.seen.has(k)||(i>=p&&i<=q&&!/[or]/.test(T.bad.get(k)||""))));}else j.seen.forEach(k=>T.seen.add(k));
+  (T.no||[]).forEach(x=>{if(/^[xc]/.test(x))T.ext=T.ext.filter(e=>e.t+e.k!==x);else if(T.idx.has(x)){T.seen.add(x);T.bad.delete(x);}});}catch(e){console.error("tasmi",e);}}
 // «ملف التشخيص»: the sounds the engine heard and the verdicts (no audio), to tune the judge. Sent nowhere; the user saves or shares the file.
 function tsDiag(T=ts){const j=T.j||{bad:[],dbg:[]},r3=x=>Math.round(x*1000)/1000;const ap=(document.querySelector('script[src*="12j-tasmi"]')||{}).src||"";
   return JSON.stringify({f:"tasmi-diag",v:1,app:(ap.match(/v(\d+)/)||[])[1]||"",date:new Date().toISOString(),ua:navigator.userAgent,r:T.r,TJ,n:T.seq.length,seen:[...T.seen],bad:j.bad,ext:j.ext||[],dbg:j.dbg,no:T.no||[],pk:[...(T.pk||[])],
@@ -65,24 +66,47 @@ function tsStart(q){   // q = a question of the test (js/12l-musabaqa.js): its o
   tsListen(T,prep)
   .then(m=>{T.mic=m;if(ts!==T||T.st!=="wait"){m.stop().catch(()=>{});return;}T.st="rec";T.t0=Date.now();tsWake(true);renderTasmi();}).catch(e=>{if(ts===T)tsMicErr(e);});}
 // the microphone feeds the session of this recitation (again after a pause)
-function tsListen(T,prep){return tsEng.listen(T.ses,{prepared:prep,onLevel:db=>{T.lv=T.paused?0:Math.max(0,Math.min(1,(db+60)/45));const m=document.getElementById("tsLv");if(m)m.style.transform="scaleX("+T.lv.toFixed(2)+")";},
+function tsListen(T,prep){return tsEng.listen(T.real||T.ses,{prepared:prep,onLevel:db=>{T.lv=T.paused?0:Math.max(0,Math.min(1,(db+60)/45));const m=document.getElementById("tsLv");if(m)m.style.transform="scaleX("+T.lv.toFixed(2)+")";},
   onError:e=>{console.error("tasmi",e);if(ts===T&&T.st==="rec"&&!T.paused){toast("توقّف التسميع بسبب خطأ");tsStop();}}});}
 function tsMicErr(e){ts=null;tsWake(false);console.error("tasmi",e);tsErr=e&&e.reason==="denied"?"لم يُسمح للتطبيق بالميكروفون. اسمح به من إعدادات المتصفح ثم أعد المحاولة.":"تعذّر تشغيل الميكروفون.";renderTasmi();}
 function tsStop(quiet){const T=ts;tsWake(false);if(!T||T.st==="end"||T.st==="done")return;
-  if(quiet){T.st="done";if(ts===T)ts=null;if(T.mic)T.mic.stop().then(()=>T.ses.dispose()).catch(()=>{});return;}
+  if(quiet){tsKeep(T);T.st="done";if(ts===T)ts=null;if(T.mic)T.mic.stop().then(()=>T.ses.dispose()).catch(()=>{});return;}
   if(T.t0)T.dur=(T.paused?T.pt:Date.now())-T.t0;T.paused=false;T.st="end";renderTasmi();const fin=()=>{if(ts===T)tsFinal(T);if(T.ses)T.ses.dispose();if(ts===T)tlSave(T);if(ts!==T)return;T.st="done";tsAutoRev(T);renderTasmi();window.scrollTo(0,0);};
   (T.mic?T.mic.stop():Promise.resolve()).then(fin,fin);}
 function tsWake(on){try{if(on&&navigator.wakeLock)navigator.wakeLock.request("screen").then(l=>{if(ts&&ts.st==="rec")tsLock=l;else l.release();}).catch(()=>{});else if(!on&&tsLock){tsLock.release().catch(()=>{});tsLock=null;}}catch(e){}}
 // «توقّف مؤقت»: the microphone is given back, and «واصل» opens it anew on the same recitation (a phone may cut one that was
 // only muted, or ask again for the permission). The pause is not counted in the time.
 function tsPause(){const T=ts;if(!T||T.st!=="rec"||!T.prep||T.back)return;
-  if(!T.paused){T.paused=true;T.pt=Date.now();T.prep.release();tsWake(false);renderTasmi();return;}
+  if(!T.paused){T.paused=true;T.pt=Date.now();T.prep.release();tsWake(false);tsKeep(T);renderTasmi();return;}
   let prep;try{prep=tsLib.prepareMicrophone();}catch(e){tsNoMic(e);return;}   // inside the tap (iPhone/iPad)
   T.back=true;tsListen(T,prep).then(m=>{T.back=false;if(ts!==T||T.st!=="rec"){prep.release();return;}   // ended meanwhile: not m.stop(), the session is closed already
       T.prep=prep;T.mic=m;T.t0+=Date.now()-T.pt;T.te=Date.now();T.paused=false;tsWake(true);if(view==="tasmi")renderTasmi();})
     .catch(e=>{T.back=false;prep.release();if(ts===T&&T.st==="rec")tsNoMic(e);});}
 // the recitation stays paused: he can try «واصل» again, or end it
 function tsNoMic(e){console.error("tasmi",e);toast(e&&e.reason==="denied"?"لم يُسمح بالميكروفون. اسمح به ثم اضغط «واصل»":"تعذّر تشغيل الميكروفون. اضغط «واصل» مرة أخرى");}
+// ---- «أكمل من حيث وقفت»: a recitation left before its end is taken up again, also after the app was closed ----
+// how far he got: the last word heard; unfinished when more than a few words are left
+function tsReached(T){let n=-1;T.seen.forEach(k=>{const i=T.idx.get(k);if(i>n)n=i;});return n;}
+function tsCanGo(T){if(!T||T.mb||T.st!=="done"||!T.ev||!T.ev.length)return false;const n=tsReached(T);return n>=0&&n<T.seq.length-3;}
+// the unfinished one is remembered on this device, to be offered when the screen is opened again
+function tsOpenMark(){try{const m=JSON.parse(localStorage.getItem("quran-tsopen")||"null");return m&&m.u===tlWho()&&SURAHS[m.r.s-1]?m:null;}catch(e){return null;}}
+function tsMark(T,id){try{if(!T.mb&&tsReached(T)>=0&&tsReached(T)<T.seq.length-3)localStorage.setItem("quran-tsopen",JSON.stringify({id,r:T.r,at:T.seq[tsReached(T)],u:tlWho()}));else localStorage.removeItem("quran-tsopen");}catch(e){}}
+function tsUnmark(){try{localStorage.removeItem("quran-tsopen");}catch(e){}}
+// while still reciting (a pause, or he leaves): what was heard so far is put on the device, so that nothing is lost if the app is closed
+function tsKeep(T){if(T.mb||T.st!=="rec"||!T.seen.size||!T.ses)return;try{T.ev=T.ses.evidence().slice();if(!T.ev.length)return;const id=T.snap||(T.snap=Date.now()),m=tlMeta(T,id);tsMark(T,id);tlPut(m,tsDiag(T)).catch(e=>console.error("tasmi",e));}catch(e){console.error("tasmi",e);}}
+// the older copies of a recitation that was taken up again
+function tsDrop(ids){ids.filter(Boolean).forEach(id=>{tslDel(id);tlTx("readwrite",(M,D)=>{M.delete(id);D.delete(id);}).then(()=>{tlL=null;}).catch(e=>console.error("tasmi",e));});}
+const tsShift=(e,off)=>({frameMs:e.frameMs,phonemes:e.phonemes.map(p=>({p:p.p,start:p.start+off,end:p.end+off,conf:p.conf})),posteriors:e.posteriors?{k:e.posteriors.k,startFrame:e.posteriors.startFrame+off,nFrames:e.posteriors.nFrames,ids:e.posteriors.ids,probs:e.posteriors.probs}:undefined});
+// what was heard before, then what the new session hears, on one time line
+function tsJoin(prev,off,real){const more=[];return {evidence:()=>{const L=real.evidence();while(more.length<L.length)more.push(tsShift(L[more.length],off));return prev.concat(more);},dispose:()=>real.dispose()};}
+function tsContinue(){const O=ts;if(!tsEng||!tsCanGo(O))return;let prep;try{prep=tsLib.prepareMicrophone();}catch(e){tsNoMic(e);return;}   // inside the tap
+  const prev=O.ev.slice();let off=0;prev.forEach(e=>{const p=e.posteriors;if(p)off=Math.max(off,p.startFrame+p.nFrames);e.phonemes.forEach(x=>{off=Math.max(off,x.end+1);});});off+=25;
+  const r={...O.r},pos=tsReached(O),a0=+O.seq[pos+1].split(":")[0];
+  let real;try{real=tsEng.startMemorization(tsPassage({s:r.s,a:a0,a2:r.a2}));}catch(e){prep.release();tsNoMic(e);return;}
+  const spent=tsSpent(O),T=ts={words:O.words,jt:0,r,st:"wait",seq:O.seq,idx:O.idx,seen:new Set(O.seen),bad:new Map(O.bad),say:new Map(O.say),ext:[...O.ext],at:[[pos,prev.length]],pos,pf:off,evn:prev.length,tm:0,peek:-1,lv:0,mic:null,real,ses:tsJoin(prev,off,real),log:new Set(O.log),no:[...(O.no||[])],mb:false,pk:new Set(O.pk),hint:O.hint||0,te:0,prep,paused:false,pt:0,from:O.id};
+  tsTab="p";tsR={...r};tsErr="";renderTasmi();T.tm=setInterval(()=>tsTick(T),200);
+  const back=e=>{prep.release();clearInterval(T.tm);if(ts===T){ts=O;renderTasmi();tsNoMic(e);}};   // the microphone did not open: the earlier result stays
+  tsListen(T,prep).then(m=>{T.mic=m;if(ts!==T||T.st!=="wait"){m.stop().catch(()=>{});return;}T.st="rec";T.t0=Date.now()-spent;tsWake(true);renderTasmi();const el=document.querySelector(`#v-tasmi [data-ts="${T.seq[pos]}"]`);if(el)el.scrollIntoView({block:"center"});}).catch(back);}
 function tsBadAt(){return ts?ts.bad:new Map();}
 function tsCls(k,B){const t=B.get(k);const i=ts.idx.get(k);const x=(ts.ext.some(y=>y.t==="x"&&y.k===k)?" ts-x":"")+(ts.ext.some(y=>y.t==="c"&&(y.ks||[y.k]).includes(k))?" ts-c":"")+(ts.pk&&ts.pk.has(k)?" ts-pk":"");return tsCls0(k,t,i)+x;}
 function tsCls0(k,t,i){if(t)return t==="o"?"ts-o":t==="h"?"ts-hf":t==="m"?"ts-c":"ts-w";if(ts.seen.has(k))return "ts-ok";return (tsHide||ts.mb)&&ts.st!=="done"&&i>Math.max(ts.peek,ts.pos)?"ts-h":"";}
@@ -217,12 +241,13 @@ function renderTasmi(){const el=document.getElementById("v-tasmi");
       <label class="setting" style="cursor:pointer;margin-top:8px"><span class="meta" style="color:var(--ink)">أخفِ الآيات، وتظهر الكلمات حين أقرؤها</span><input type="checkbox" id="tsHide" ${tsHide?"checked":""} style="width:22px;height:22px;flex:none"></label>
       <div class="meta" style="color:var(--ink);margin:10px 0 4px">مواضيع الآيات</div><div class="seg-ctl ts-tabs" role="group" aria-label="مواضيع الآيات">${[[1,"سطر عنوان"],[2,"لون"],[0,"بلا"]].map(([k,n])=>`<button data-tsth="${k}" class="${tsTh===k?"on":""}" aria-pressed="${tsTh===k}">${n}</button>`).join("")}</div></div>`}
     ${ts&&ts.st==="done"?tsAutoHTML(ts)+tsResHTML():""}
+    ${!ts&&!old&&tsOpenMark()?(m=>`<div class="card mt-due" style="margin-bottom:10px"><div class="grow"><b>تسميع لم يكتمل</b><span>${esc(SURAHS[m.r.s-1][0])} ${m.r.a}–${m.r.a2} · وصلت إلى الآية ${m.at.split(":")[0]}</span></div><button class="mt-due-b" id="tsOpenGo">أكمل</button><button class="linkbtn sm" id="tsOpenNo" aria-label="تجاهل">✕</button></div>`)(tsOpenMark()):""}
     ${tsErr?`<p class="ts-err" role="alert">${esc(tsErr)}</p>`:""}
     ${old?"":tsLoadHTML()}
     ${tsEng&&!ts?`<p class="help">اقرأ من حفظك بصوت واضح وترتيل متوسط. يُنبَّه إلى الكلمة أو الحركة المختلفة، والمتروك، والزيادة، وما قُرئ برواية حفص. ولا يُنبَّه إلى أحكام التجويد، ولا إلى إسكان الهاء في «وَهْوَ» وتسهيل الهمزة، فالمحرّك لا يميّزهما. وقد يفوته خطأ خفيف.</p>`:""}
     ${tsTextHTML()}
     ${tsEng?`<div class="tk-bar ts-bar">${run?tsRunHTML()
-      :`<button class="tk-inc" id="tsGo"><span class="tk-l">🎙 ${ts?"أعد التسميع":"ابدأ التسميع"}</span></button>`}</div>`:""}`;
+      :`${tsCanGo(ts)?`<button class="tk-inc" id="tsCont"><span class="tk-l">▶ أكمل من حيث وقفت</span></button><button class="tk-dec" id="tsGo" style="min-height:48px">أعد من الأول</button>`:`<button class="tk-inc" id="tsGo"><span class="tk-l">🎙 ${ts?"أعد التسميع":"ابدأ التسميع"}</span></button>`}`}</div>`:""}`;
   const on=(i,f)=>{const b=document.getElementById(i);if(b)b.onclick=f;};
   on("tsBack",()=>{if(old){ts=null;renderTasmi();window.scrollTo(0,0);return;}const k=tsBackTk;tsBackTk=null;tsStop(true);ts=null;const x=k&&state.rv.find(y=>y.k==="t"&&tkKey(y)===k);if(x)tkOpen(x);else setView("mushaf");});
   on("tsGo",()=>{tsErr="";if(old){tsTab="p";tsR={...ts.r};}tsStart();});
@@ -231,9 +256,10 @@ function renderTasmi(){const el=document.getElementById("v-tasmi");
   const S=document.getElementById("tsS");if(S){const A=document.getElementById("tsA"),B=document.getElementById("tsA2");
     S.onchange=()=>{const s=+S.value;tsR={s,a:1,a2:Math.min(lastAya(s),10)};ts=null;tsErr="";renderTasmi();};
     const up=f=>{const c=v=>Math.min(L,Math.max(1,Math.round(Number(v))||1));let a=c(A.value),b=c(B.value);if(b<a){if(f)b=a;else a=b;}tsR={s:r.s,a,a2:b};ts=null;tsErr="";renderTasmi();};A.onchange=()=>up(true);B.onchange=()=>up(false);}
+  on("tsCont",tsContinue);on("tsOpenGo",()=>{const m=tsOpenMark();if(!m)return;tsTab="old";renderTasmi();tlOpen(m.id);});on("tsOpenNo",()=>{tsUnmark();renderTasmi();});
   on("tsAutoUndo",tsAutoUndo);
   tsBind(el);}
-document.addEventListener("visibilitychange",()=>{if(document.hidden&&ts&&ts.st==="rec"&&!ts.paused)tsStop();});
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&ts&&ts.st==="rec"&&!ts.paused){tsKeep(ts);tsStop();}});
 
 // حفظ + مراجعة: a recitation that covers a portion due for review today counts as its review.
 // The grade comes from the recitation: nothing noted → "متقن", 1–2 notes → "متوسط", more → "صعب".
