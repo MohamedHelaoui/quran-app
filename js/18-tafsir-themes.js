@@ -28,7 +28,7 @@ function loadThemes(){
   thLoading=fetch("themes.json").then(r=>{if(!r.ok)throw new Error("none");return r.json();}).then(d=>{
     const secs=[],at=new Map();
     for(let sn=1;sn<=114;sn++){(d.r&&d.r[sn]||[]).forEach(([f,t,title])=>{const k=secs.length;secs.push({s:sn,from:f,to:t,t:title||"",k});for(let a=f;a<=t;a++)at.set(sn+":"+a,k);});}
-    if(secs.length){THM={secs,at};TWS=null;if(view==="mushaf")renderMushaf();else if(view==="khatma")renderKhatma();}
+    if(secs.length){THM={secs,at};TWS=null;if(view==="mushaf")renderMushaf();else if(view==="khatma")renderKhatma();else if(view==="tasmi")renderTasmi();}
   }).catch(()=>{});
   return thLoading;
 }
